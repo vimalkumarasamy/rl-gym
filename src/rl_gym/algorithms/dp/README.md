@@ -1,12 +1,16 @@
 # Dynamic Programming (Exact-Model Planning)
 
-**Code:** `src/rl_gym/algorithms/dp/methods.py`  
-**Agent:** `TabularValueAgent`  
-**Environment Protocol:** `DiscreteMDPAdapter` (requires exact transition table $P(s', r \mid s, a)$)
+## Scope & Files
+- **Shared Bellman helpers:** [bellman.py](bellman.py)
+- **Algorithms:** [policy_evaluation.py](policy_evaluation.py) (`IterativePolicyEvaluation`), [policy_iteration.py](policy_iteration.py) (`PolicyIteration`), [value_iteration.py](value_iteration.py) (`ValueIteration`)
+- **Agent:** `TabularValueAgent`
+- **Environment Protocol:** `DiscreteMDPAdapter` (requires exact transition table $P(s', r \mid s, a)$)
+- **Config:** `configs/phase1/dp_frozenlake.yaml`
+- **Reference:** Sutton & Barto Chapter 4 (U of A RL Specialization, Course 1)
 
 Dynamic Programming computes value functions and optimal policies by sweeping the known MDP dynamics using the **Bellman equations**.
 
-### One-Step Lookahead Action Value
+### One-Step Lookahead Action Value (`bellman.action_value`)
 For any state-value estimate $V$:
 $$
 q_V(s, a) = \sum_{s', r} p(s', r \mid s, a) \Big[ r + \gamma \cdot \mathbb{I}[\neg\text{terminated}] \cdot V(s') \Big]
@@ -14,7 +18,7 @@ $$
 
 ---
 
-## 1. Iterative Policy Evaluation (`IterativePolicyEvaluation`)
+## 1. Iterative Policy Evaluation ([policy_evaluation.py](policy_evaluation.py))
 
 Solves the **Bellman expectation equation** for a fixed policy $\pi(a \mid s)$:
 $$
@@ -28,7 +32,7 @@ Stops when $\Delta < \theta$ (`theta`) or after `max_sweeps`.
 
 ---
 
-## 2. Policy Iteration (`PolicyIteration`)
+## 2. Policy Iteration ([policy_iteration.py](policy_iteration.py))
 
 Alternates two steps (Generalized Policy Iteration):
 
@@ -37,18 +41,18 @@ Alternates two steps (Generalized Policy Iteration):
 $$
 \pi'(s) = \arg\max_a q_V(s, a)
 $$
-
-By the **Policy Improvement Theorem**, $v_{\pi'}(s) \ge v_\pi(s)$ for all $s$. When $\pi' = \pi$ across all states, the policy is guaranteed optimal ($\pi^*$).
+3. **Stability Check:** Stop when $\pi' = \pi$ across all states ($\pi^*$ guaranteed by the **Policy Improvement Theorem**, $v_{\pi'}(s) \ge v_\pi(s)$).
 
 ---
 
-## 3. Value Iteration (`ValueIteration`)
+## 3. Value Iteration ([value_iteration.py](value_iteration.py))
 
 Truncates policy evaluation to a **single sweep** and applies the **Bellman optimality operator** directly:
+1. Repeat until $\Delta < \theta$:
 $$
 V_{k+1}(s) \leftarrow \max_a q_{V_k}(s, a)
 $$
-Stops when $\Delta < \theta$, then extracts the greedy optimal policy:
+2. Extract the greedy optimal policy:
 $$
 \pi^*(s) = \arg\max_a q_V(s, a)
 $$

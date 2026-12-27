@@ -8,9 +8,9 @@ Personal, modular reinforcement learning research monorepo designed to grow clea
 2. **Function Approximation, Policy Gradient & Actor-Critic (Implemented):** Tile coding, linear semi-gradient TD(0)/SARSA/Q-learning, DQN (PyTorch MLP + replay + target net), REINFORCE (with optional baseline), One-Step Actor-Critic, and A2C with GAE($\lambda$) — discrete and continuous Gaussian actions.
 3. **Phase 2–5 (Planned):** PPO/SAC on MuJoCo & NVIDIA Isaac Lab, LLM alignment (PPO/DPO/GRPO), embodied VLA, and autonomous driving.
 
-## Mathematical Derivations
+## Mathematical Derivations & Study Guides
 
-Every implemented algorithm has a rendered LaTeX Markdown guide organized by algorithm family in [docs/algorithms/README.md](docs/algorithms/README.md).
+Each algorithm family under `src/rl_gym/algorithms/<family>/` is self-contained: its `README.md` holds the rendered LaTeX math notations, scope, derivations, and pseudocode directly alongside one annotated `.py` file per algorithm. Start from the master index in [src/rl_gym/algorithms/README.md](src/rl_gym/algorithms/README.md).
 
 ## Setup (macOS Apple Silicon)
 

@@ -1,6 +1,6 @@
-"""Monte Carlo Policy Gradient: REINFORCE with optional learned state-value baseline.
+"""Monte Carlo Policy Gradient: REINFORCE with optional baseline (Williams, 1992).
 
-Mathematical derivations: docs/algorithms/policy_gradient.md
+See ./README.md for LaTeX derivations, notation, and pseudocode.
 """
 
 from __future__ import annotations
@@ -15,7 +15,11 @@ from rl_gym.core.types import MetricsDict, Transition
 
 @ALGORITHMS.register("reinforce")
 class REINFORCE:
-    """Episodic REINFORCE (Williams, 1992; Sutton & Barto Ch. 13.3–13.4)."""
+    """Episodic REINFORCE (Sutton & Barto Ch. 13.3–13.4).
+
+    Pair with ``MLPPolicyAgent`` (discrete ``Categorical`` or continuous diagonal ``Normal``).
+    Example config: ``configs/policy_gradient/reinforce_cartpole.yaml``.
+    """
 
     def __init__(
         self,
@@ -51,7 +55,7 @@ class REINFORCE:
         if not batch:
             return {"policy_loss": 0.0}
 
-        # Compute discounted returns G_t backwards.
+        # Step 1: Compute Monte Carlo discounted returns G_t = R_{t+1} + γ G_{t+1} backward.
         returns_np = np.zeros(len(batch), dtype=np.float32)
         g = 0.0
         for t in range(len(batch) - 1, -1, -1):
@@ -74,7 +78,7 @@ class REINFORCE:
             )
         returns_t = torch.as_tensor(returns_np, dtype=torch.float32, device=device)
 
-        # Optional baseline V_w(s_t) to reduce gradient variance.
+        # Step 2: Optional state-value baseline V_w(S_t) to reduce gradient variance.
         value_loss_val = 0.0
         values_t = self.agent.value_tensor(obs_t)
         if values_t is not None and self.value_optimizer is not None:
@@ -88,9 +92,11 @@ class REINFORCE:
         else:
             advantages = returns_t
 
+        # Step 3: Optional per-episode advantage standardization.
         if self.normalize_returns and len(advantages) > 1:
             advantages = (advantages - advantages.mean()) / (advantages.std() + 1e-8)
 
+        # Step 4: Policy gradient ascent via minimizing negative objective (+ entropy bonus).
         # Note: in REINFORCE (Sutton & Barto Ch. 13.3), the discount factor γ^t is optional;
         # standard deep RL omits γ^t so later steps aren't starved of gradient signal.
         log_probs, entropy = self.agent.log_prob_and_entropy(obs_t, act_t)

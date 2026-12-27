@@ -1,8 +1,10 @@
 # Policy Gradient Methods (REINFORCE)
 
-**Code:** `src/rl_gym/algorithms/policy_gradient/methods.py`  
-**Agent:** `MLPPolicyAgent` (discrete `Categorical` or continuous diagonal `Normal`)  
-**Config:** `configs/policy_gradient/reinforce_cartpole.yaml`
+## Scope & Files
+- **Algorithm:** [reinforce.py](reinforce.py) (`REINFORCE`)
+- **Agent:** `MLPPolicyAgent` (discrete `Categorical` or continuous diagonal `Normal`)
+- **Config:** `configs/policy_gradient/reinforce_cartpole.yaml`
+- **Reference:** Williams (1992); Sutton & Barto Sections 13.1–13.4
 
 Instead of learning action values and deriving an $\varepsilon$-greedy policy, policy gradient methods directly parameterize a differentiable stochastic policy $\pi_\theta(a \mid s)$ and maximize expected return:
 $$
@@ -22,37 +24,27 @@ $$
 
 ---
 
-## 2. REINFORCE (`REINFORCE`)
+## 2. REINFORCE Algorithm ([reinforce.py](reinforce.py))
 
 Replaces the unknown $q_\pi(S_t, A_t)$ with an unbiased **Monte Carlo return** $G_t$ from a completed episode:
+1. Compute returns backward from $t = T-1$ down to $0$:
 $$
 G_t = \sum_{k=0}^{T-t-1} \gamma^k R_{t+k+1}
 $$
-
-### Policy Loss (Gradient Ascent via Minimizing Negative Objective)
+2. *(Optional baseline `use_baseline=True`)* Estimate advantage with learned $V_{\mathbf{w}}(s)$ and update the baseline network:
+$$
+\hat{A}_t = \text{stop\_grad}\big( G_t - V_{\mathbf{w}}(S_t) \big), \qquad \mathcal{L}_V(\mathbf{w}) = \frac{1}{T} \sum_{t=0}^{T-1} \Big( V_{\mathbf{w}}(S_t) - G_t \Big)^2
+$$
+   Because $\sum_a b(s) \nabla_\theta \pi_\theta(a \mid s) = b(s) \nabla_\theta (1) = 0$, subtracting any state-dependent baseline leaves the expected gradient **unbiased** while lowering variance.
+3. *(Optional `normalize_returns=True`)* Standardize per episode:
+$$
+\hat{A}_t \leftarrow \frac{\hat{A}_t - \bar{A}}{\text{std}(A) + 10^{-8}}
+$$
+4. Minimize negative policy objective (+ optional entropy bonus $\beta_{\text{ent}}$ = `entropy_coef`):
 $$
 \mathcal{L}_{\pi}(\theta) = -\frac{1}{T} \sum_{t=0}^{T-1} \hat{A}_t \ln \pi_\theta(A_t \mid S_t) - \beta_{\text{ent}} \cdot \frac{1}{T} \sum_{t=0}^{T-1} \mathcal{H}\big(\pi_\theta(\cdot \mid S_t)\big)
 $$
-where $\mathcal{H}(\pi) = -\mathbb{E}[\ln \pi(a \mid s)]$ is the optional entropy bonus (`entropy_coef`) encouraging exploration.
-
----
-
-## 3. REINFORCE with Learned Baseline (`use_baseline=True`)
-
-Subtracting any state-dependent baseline $b(S_t)$ leaves the expected gradient **unbiased** because:
-$$
-\sum_a b(s) \nabla_\theta \pi_\theta(a \mid s) = b(s) \nabla_\theta \sum_a \pi_\theta(a \mid s) = b(s) \nabla_\theta (1) = 0
-$$
-Using a learned state-value network $V_{\mathbf{w}}(s)$ as the baseline produces the advantage estimate:
-$$
-\hat{A}_t = \text{stop\_grad}\big( G_t - V_{\mathbf{w}}(S_t) \big)
-$$
-*(With optional per-episode standardization `normalize_returns=True`: $\hat{A}_t \leftarrow \frac{\hat{A}_t - \bar{A}}{\text{std}(A) + 10^{-8}}$.)*
-
-### Baseline (Value) Loss
-$$
-\mathcal{L}_V(\mathbf{w}) = \frac{1}{T} \sum_{t=0}^{T-1} \Big( V_{\mathbf{w}}(S_t) - G_t \Big)^2
-$$
+where $\mathcal{H}(\pi) = -\mathbb{E}[\ln \pi(a \mid s)]$.
 
 ### Key Tradeoffs
 - **Pros:** Naturally handles continuous actions and stochastic optimal policies; guaranteed local ascent in expectation.

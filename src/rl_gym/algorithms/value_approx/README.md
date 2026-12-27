@@ -1,9 +1,13 @@
 # Value Function Approximation (Linear, Tile Coding & DQN)
 
-**Code:** `src/rl_gym/algorithms/value_approx/methods.py`  
-**Agents:** `LinearValueAgent`, `LinearQAgent` (`policies/linear/`), `MLPQAgent` (`policies/mlp/`)  
-**Buffers:** `ReplayBuffer` (`data/replay.py`)  
-**Configs:** `configs/value_approx/semi_grad_sarsa_mountaincar.yaml`, `configs/value_approx/dqn_cartpole.yaml`
+## Scope & Files
+- **Algorithms:**
+  - Linear / Tile Coding (NumPy-only): [semi_grad_td0.py](semi_grad_td0.py) (`SemiGradientTD0`), [semi_grad_sarsa.py](semi_grad_sarsa.py) (`SemiGradientSARSA`), [semi_grad_q_learning.py](semi_grad_q_learning.py) (`SemiGradientQLearning`)
+  - Deep RL (PyTorch): [dqn.py](dqn.py) (`DQN`)
+- **Agents:** `LinearValueAgent`, `LinearQAgent` (`policies/linear/`), `MLPQAgent` (`policies/mlp/`)
+- **Buffers:** `ReplayBuffer` (`data/replay.py`)
+- **Configs:** `configs/value_approx/semi_grad_sarsa_mountaincar.yaml`, `configs/value_approx/dqn_cartpole.yaml`
+- **Reference:** Sutton & Barto Chapters 9–11 (U of A RL Specialization, Course 3); Mnih et al. (2015)
 
 When state spaces are continuous or enormous, tabular arrays cannot store one entry per state. We instead parameterize values as $\hat{v}(s, \mathbf{w})$ or $\hat{q}(s, a, \mathbf{w})$ and minimize the **Mean Squared Value Error** via stochastic **semi-gradient** descent:
 $$
@@ -32,45 +36,34 @@ $$
 
 ---
 
-## 2. Linear Semi-Gradient TD(0) (`SemiGradientTD0`)
+## 2. Linear Semi-Gradient TD(0) ([semi_grad_td0.py](semi_grad_td0.py))
 
-$$
-\delta_t = R_{t+1} + \gamma \cdot \mathbb{I}[\neg\text{terminated}] \cdot \mathbf{w}_t^\top \boldsymbol{\phi}(S_{t+1}) - \mathbf{w}_t^\top \boldsymbol{\phi}(S_t)
-$$
-$$
-\mathbf{w}_{t+1} \leftarrow \mathbf{w}_t + \alpha \, \delta_t \, \boldsymbol{\phi}(S_t)
-$$
+1. $\delta_t = R_{t+1} + \gamma \cdot \mathbb{I}[\neg\text{terminated}] \cdot \mathbf{w}_t^\top \boldsymbol{\phi}(S_{t+1}) - \mathbf{w}_t^\top \boldsymbol{\phi}(S_t)$
+2. $\mathbf{w}_{t+1} \leftarrow \mathbf{w}_t + \alpha_{\text{effective}} \, \delta_t \, \boldsymbol{\phi}(S_t)$
 
 ---
 
-## 3. Linear Semi-Gradient SARSA (`SemiGradientSARSA`)
+## 3. Linear Semi-Gradient SARSA ([semi_grad_sarsa.py](semi_grad_sarsa.py))
 
 Action-value parameterization: $\hat{q}(s, a, \mathbf{w}) = \mathbf{w}_a^\top \boldsymbol{\phi}(s)$.
-$$
-\delta_t = R_{t+1} + \gamma \cdot \mathbb{I}[\neg\text{terminated}] \cdot \hat{q}(S_{t+1}, A_{t+1}, \mathbf{w}_t) - \hat{q}(S_t, A_t, \mathbf{w}_t)
-$$
-$$
-\mathbf{w}_{A_t} \leftarrow \mathbf{w}_{A_t} + \alpha_{\text{effective}} \, \delta_t \, \boldsymbol{\phi}(S_t)
-$$
+1. $\delta_t = R_{t+1} + \gamma \cdot \mathbb{I}[\neg\text{terminated}] \cdot \hat{q}(S_{t+1}, A_{t+1}, \mathbf{w}_t) - \hat{q}(S_t, A_t, \mathbf{w}_t)$
+2. $\mathbf{w}_{A_t} \leftarrow \mathbf{w}_{A_t} + \alpha_{\text{effective}} \, \delta_t \, \boldsymbol{\phi}(S_t)$
+
 With tile coding (`8` tilings of `8x8`), solves classic `MountainCar-v0` smoothly.
 
 ---
 
-## 4. Linear Semi-Gradient Q-Learning (`SemiGradientQLearning`)
+## 4. Linear Semi-Gradient Q-Learning ([semi_grad_q_learning.py](semi_grad_q_learning.py))
 
 Replaces $\hat{q}(S_{t+1}, A_{t+1}, \mathbf{w})$ with $\max_a \hat{q}(S_{t+1}, a, \mathbf{w})$:
-$$
-\delta_t = R_{t+1} + \gamma \cdot \mathbb{I}[\neg\text{terminated}] \cdot \max_a \hat{q}(S_{t+1}, a, \mathbf{w}_t) - \hat{q}(S_t, A_t, \mathbf{w}_t)
-$$
-$$
-\mathbf{w}_{A_t} \leftarrow \mathbf{w}_{A_t} + \alpha_{\text{effective}} \, \delta_t \, \boldsymbol{\phi}(S_t)
-$$
+1. $\delta_t = R_{t+1} + \gamma \cdot \mathbb{I}[\neg\text{terminated}] \cdot \max_a \hat{q}(S_{t+1}, a, \mathbf{w}_t) - \hat{q}(S_t, A_t, \mathbf{w}_t)$
+2. $\mathbf{w}_{A_t} \leftarrow \mathbf{w}_{A_t} + \alpha_{\text{effective}} \, \delta_t \, \boldsymbol{\phi}(S_t)$
 
 > **The Deadly Triad:** Combining (1) **function approximation**, (2) **bootstrapping**, and (3) **off-policy** updates can diverge without stabilization. DQN addresses this with Experience Replay and a Target Network.
 
 ---
 
-## 5. Deep Q-Network (`DQN`)
+## 5. Deep Q-Network ([dqn.py](dqn.py))
 
 Approximates $Q(s, a; \theta)$ with a PyTorch MLP (`MLPQAgent`) and stabilizes training with two mechanisms:
 
