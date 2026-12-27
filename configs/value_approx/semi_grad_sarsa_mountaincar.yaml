@@ -1,0 +1,36 @@
+run_name: semi_grad_sarsa_mountaincar
+seed: 42
+device: cpu
+
+env:
+  name: gym_box
+  params:
+    env_id: MountainCar-v0
+
+agent:
+  name: linear_q
+  params:
+    feature_type: tile
+    bins_per_dim: 8
+    num_tilings: 8
+    epsilon: 0.0
+
+algorithm:
+  name: semi_gradient_sarsa
+  params:
+    alpha: 0.5
+    gamma: 1.0
+
+runner:
+  name: episode_loop
+  num_episodes: 300
+  max_steps_per_episode: 500
+  eval_every: 100
+  eval_episodes: 10
+  params:
+    update_mode: step
+
+logging:
+  backends: [console, jsonl]
+  output_dir: outputs
+  log_every: 50

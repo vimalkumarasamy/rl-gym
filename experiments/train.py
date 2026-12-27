@@ -28,10 +28,33 @@ from rl_gym.data import EpisodicBuffer, TabularModelBuffer  # noqa: F401
 
 def _build_agent(agent_name: str, agent_params: dict[str, Any], env: Any, seed: int) -> Any:
     params = dict(agent_params)
-    if hasattr(env, "num_states"):
-        params.setdefault("num_states", env.num_states)
-    if hasattr(env, "num_actions"):
-        params.setdefault("num_actions", env.num_actions)
+    if agent_name in {"q_table", "tabular_value", "tabular_preference"}:
+        if hasattr(env, "num_states"):
+            params.setdefault("num_states", env.num_states)
+        if hasattr(env, "num_actions"):
+            params.setdefault("num_actions", env.num_actions)
+    elif agent_name in {"linear_value", "linear_q"}:
+        if hasattr(env, "obs_dim"):
+            params.setdefault("obs_dim", env.obs_dim)
+        if hasattr(env, "num_actions") and env.num_actions > 0:
+            params.setdefault("num_actions", env.num_actions)
+        if params.get("feature_type", "tile") == "tile":
+            if "low" not in params and hasattr(env.observation_space, "low"):
+                params["low"] = env.observation_space.low.tolist()
+            if "high" not in params and hasattr(env.observation_space, "high"):
+                params["high"] = env.observation_space.high.tolist()
+    elif agent_name in {"mlp_value", "mlp_q"}:
+        if hasattr(env, "obs_dim"):
+            params.setdefault("obs_dim", env.obs_dim)
+        if hasattr(env, "num_actions") and env.num_actions > 0:
+            params.setdefault("num_actions", env.num_actions)
+    elif agent_name in {"mlp_policy", "mlp_actor_critic"}:
+        if hasattr(env, "obs_dim"):
+            params.setdefault("obs_dim", env.obs_dim)
+        if hasattr(env, "action_dim"):
+            params.setdefault("action_dim", env.action_dim)
+        if hasattr(env, "is_discrete_action"):
+            params.setdefault("is_discrete", env.is_discrete_action)
     params.setdefault("seed", seed)
     return AGENTS.build(agent_name, **params)
 
@@ -43,7 +66,7 @@ def _build_algorithm(
     buffer: Any | None,
 ) -> Any:
     params = dict(algo_params)
-    if buffer is not None and algo_name == "dyna_q":
+    if buffer is not None and algo_name in {"dyna_q", "dqn"}:
         params["buffer"] = buffer
     return ALGORITHMS.build(algo_name, agent=agent, **params)
 
@@ -77,7 +100,7 @@ def main() -> None:
         buffer = None
         if cfg.buffer is not None:
             buf_params = dict(cfg.buffer.params)
-            if cfg.buffer.name == "tabular_model":
+            if cfg.buffer.name in {"tabular_model", "replay"}:
                 buf_params.setdefault("seed", cfg.seed)
             buffer = BUFFERS.build(cfg.buffer.name, **buf_params)
 

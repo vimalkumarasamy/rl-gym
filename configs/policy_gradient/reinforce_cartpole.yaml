@@ -1,0 +1,38 @@
+run_name: reinforce_cartpole
+seed: 42
+device: cpu
+
+env:
+  name: gym_box
+  params:
+    env_id: CartPole-v1
+
+agent:
+  name: mlp_policy
+  params:
+    hidden_dims: [64, 64]
+    activation: tanh
+    use_baseline: true
+
+algorithm:
+  name: reinforce
+  params:
+    gamma: 0.99
+    lr_policy: 2.0e-3
+    lr_value: 5.0e-3
+    normalize_returns: true
+    entropy_coef: 0.01
+
+runner:
+  name: episode_loop
+  num_episodes: 300
+  max_steps_per_episode: 500
+  eval_every: 100
+  eval_episodes: 10
+  params:
+    update_mode: episode
+
+logging:
+  backends: [console, jsonl]
+  output_dir: outputs
+  log_every: 50

@@ -4,11 +4,13 @@ Personal, modular reinforcement learning research monorepo designed to grow clea
 
 ## Roadmap
 
-1. **Phase 1 — Classical & Tabular RL (Current):** Bandits, Dynamic Programming, Monte Carlo, TD(0), SARSA, Q-learning, Expected SARSA, n-step SARSA, Dyna-Q.
-2. **Phase 2 — Deep RL & Physics Simulation:** DQN, Policy Gradients, Actor-Critic, SAC, PPO on **MuJoCo** (macOS/Linux) and **NVIDIA Isaac Lab** (Linux/CUDA).
-3. **Phase 3 — Post-Training & Alignment:** PPO, DPO, and GRPO with Hugging Face + LoRA/PEFT.
-4. **Phase 4 — Embodied AI & VLA:** Open X-Embodiment / LeRobot datasets, multimodal policies, hardware bridges.
-5. **Phase 5 — Autonomous Driving:** Waymo / nuPlan / CARLA adapters and trajectory planners.
+1. **Phase 1 — Classical & Tabular RL (Implemented):** Bandits, Dynamic Programming, Monte Carlo, TD(0), SARSA, Q-learning, Expected SARSA, n-step SARSA, Dyna-Q.
+2. **Function Approximation, Policy Gradient & Actor-Critic (Implemented):** Tile coding, linear semi-gradient TD(0)/SARSA/Q-learning, DQN (PyTorch MLP + replay + target net), REINFORCE (with optional baseline), One-Step Actor-Critic, and A2C with GAE($\lambda$) — discrete and continuous Gaussian actions.
+3. **Phase 2–5 (Planned):** PPO/SAC on MuJoCo & NVIDIA Isaac Lab, LLM alignment (PPO/DPO/GRPO), embodied VLA, and autonomous driving.
+
+## Mathematical Derivations
+
+Every implemented algorithm has a rendered LaTeX Markdown guide organized by algorithm family in [docs/algorithms/README.md](docs/algorithms/README.md).
 
 ## Setup (macOS Apple Silicon)
 
@@ -44,6 +46,13 @@ python experiments/train.py --config configs/phase1/td_cliffwalking.yaml --overr
 
 # Dyna-Q planning vs model-free Q-learning on Dyna Maze
 python experiments/train.py --config configs/phase1/dyna_maze.yaml
+
+# Function approximation, Policy Gradient & Actor-Critic
+python experiments/train.py --config configs/value_approx/semi_grad_sarsa_mountaincar.yaml
+python experiments/train.py --config configs/value_approx/dqn_cartpole.yaml
+python experiments/train.py --config configs/policy_gradient/reinforce_cartpole.yaml
+python experiments/train.py --config configs/actor_critic/one_step_ac_cartpole.yaml
+python experiments/train.py --config configs/actor_critic/a2c_cartpole.yaml
 
 # Headless MuJoCo + PyTorch MPS smoke test
 python experiments/smoke_mujoco.py

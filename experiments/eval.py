@@ -21,10 +21,33 @@ def parse_args() -> argparse.Namespace:
 
 def _build_agent(agent_name: str, params: dict[str, Any], env: Any, seed: int) -> Any:
     full = dict(params)
-    if hasattr(env, "num_states"):
-        full.setdefault("num_states", env.num_states)
-    if hasattr(env, "num_actions"):
-        full.setdefault("num_actions", env.num_actions)
+    if agent_name in {"q_table", "tabular_value", "tabular_preference"}:
+        if hasattr(env, "num_states"):
+            full.setdefault("num_states", env.num_states)
+        if hasattr(env, "num_actions"):
+            full.setdefault("num_actions", env.num_actions)
+    elif agent_name in {"linear_value", "linear_q"}:
+        if hasattr(env, "obs_dim"):
+            full.setdefault("obs_dim", env.obs_dim)
+        if hasattr(env, "num_actions") and env.num_actions > 0:
+            full.setdefault("num_actions", env.num_actions)
+        if full.get("feature_type", "tile") == "tile":
+            if "low" not in full and hasattr(env.observation_space, "low"):
+                full["low"] = env.observation_space.low.tolist()
+            if "high" not in full and hasattr(env.observation_space, "high"):
+                full["high"] = env.observation_space.high.tolist()
+    elif agent_name in {"mlp_value", "mlp_q"}:
+        if hasattr(env, "obs_dim"):
+            full.setdefault("obs_dim", env.obs_dim)
+        if hasattr(env, "num_actions") and env.num_actions > 0:
+            full.setdefault("num_actions", env.num_actions)
+    elif agent_name in {"mlp_policy", "mlp_actor_critic"}:
+        if hasattr(env, "obs_dim"):
+            full.setdefault("obs_dim", env.obs_dim)
+        if hasattr(env, "action_dim"):
+            full.setdefault("action_dim", env.action_dim)
+        if hasattr(env, "is_discrete_action"):
+            full.setdefault("is_discrete", env.is_discrete_action)
     full.setdefault("seed", seed)
     return AGENTS.build(agent_name, **full)
 

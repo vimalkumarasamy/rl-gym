@@ -1,0 +1,37 @@
+run_name: one_step_actor_critic_cartpole
+seed: 42
+device: cpu
+
+env:
+  name: gym_box
+  params:
+    env_id: CartPole-v1
+
+agent:
+  name: mlp_actor_critic
+  params:
+    hidden_dims: [64, 64]
+    activation: tanh
+
+algorithm:
+  name: one_step_actor_critic
+  params:
+    gamma: 0.99
+    lr_actor: 1.0e-3
+    lr_critic: 3.0e-3
+    entropy_coef: 0.01
+    use_discount_factor: false
+
+runner:
+  name: episode_loop
+  num_episodes: 400
+  max_steps_per_episode: 500
+  eval_every: 100
+  eval_episodes: 10
+  params:
+    update_mode: step
+
+logging:
+  backends: [console, jsonl]
+  output_dir: outputs
+  log_every: 50

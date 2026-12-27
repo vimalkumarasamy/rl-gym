@@ -1,0 +1,59 @@
+# Policy Gradient Methods (REINFORCE)
+
+**Code:** `src/rl_gym/algorithms/policy_gradient/methods.py`  
+**Agent:** `MLPPolicyAgent` (discrete `Categorical` or continuous diagonal `Normal`)  
+**Config:** `configs/policy_gradient/reinforce_cartpole.yaml`
+
+Instead of learning action values and deriving an $\varepsilon$-greedy policy, policy gradient methods directly parameterize a differentiable stochastic policy $\pi_\theta(a \mid s)$ and maximize expected return:
+$$
+J(\theta) = \mathbb{E}_{\tau \sim \pi_\theta}\!\left[ \sum_{t=0}^{T-1} \gamma^t R_{t+1} \right]
+$$
+
+---
+
+## 1. The Policy Gradient Theorem
+
+Differentiating through environment transition dynamics $p(s' \mid s, a)$ is intractable because the dynamics are unknown. Using the **log-derivative trick** $\nabla_\theta \pi_\theta(a \mid s) = \pi_\theta(a \mid s) \nabla_\theta \ln \pi_\theta(a \mid s)$, the dynamics drop out completely:
+$$
+\nabla_\theta J(\theta) \propto \sum_s \mu_\pi(s) \sum_a q_\pi(s, a) \nabla_\theta \pi_\theta(a \mid s) = \mathbb{E}_\pi\!\Big[ q_\pi(S_t, A_t) \, \nabla_\theta \ln \pi_\theta(A_t \mid S_t) \Big]
+$$
+- **Discrete actions:** $\pi_\theta(\cdot \mid s) = \text{Categorical}(\text{logits}=f_\theta(s))$.
+- **Continuous actions:** $\pi_\theta(\cdot \mid s) = \mathcal{N}\!\big(\mu_\theta(s), \, \text{diag}(\sigma_\theta^2)\big)$, where $\ln \pi_\theta(a \mid s) = \sum_j \ln \mathcal{N}(a_j; \mu_j(s), \sigma_j^2)$.
+
+---
+
+## 2. REINFORCE (`REINFORCE`)
+
+Replaces the unknown $q_\pi(S_t, A_t)$ with an unbiased **Monte Carlo return** $G_t$ from a completed episode:
+$$
+G_t = \sum_{k=0}^{T-t-1} \gamma^k R_{t+k+1}
+$$
+
+### Policy Loss (Gradient Ascent via Minimizing Negative Objective)
+$$
+\mathcal{L}_{\pi}(\theta) = -\frac{1}{T} \sum_{t=0}^{T-1} \hat{A}_t \ln \pi_\theta(A_t \mid S_t) - \beta_{\text{ent}} \cdot \frac{1}{T} \sum_{t=0}^{T-1} \mathcal{H}\big(\pi_\theta(\cdot \mid S_t)\big)
+$$
+where $\mathcal{H}(\pi) = -\mathbb{E}[\ln \pi(a \mid s)]$ is the optional entropy bonus (`entropy_coef`) encouraging exploration.
+
+---
+
+## 3. REINFORCE with Learned Baseline (`use_baseline=True`)
+
+Subtracting any state-dependent baseline $b(S_t)$ leaves the expected gradient **unbiased** because:
+$$
+\sum_a b(s) \nabla_\theta \pi_\theta(a \mid s) = b(s) \nabla_\theta \sum_a \pi_\theta(a \mid s) = b(s) \nabla_\theta (1) = 0
+$$
+Using a learned state-value network $V_{\mathbf{w}}(s)$ as the baseline produces the advantage estimate:
+$$
+\hat{A}_t = \text{stop\_grad}\big( G_t - V_{\mathbf{w}}(S_t) \big)
+$$
+*(With optional per-episode standardization `normalize_returns=True`: $\hat{A}_t \leftarrow \frac{\hat{A}_t - \bar{A}}{\text{std}(A) + 10^{-8}}$.)*
+
+### Baseline (Value) Loss
+$$
+\mathcal{L}_V(\mathbf{w}) = \frac{1}{T} \sum_{t=0}^{T-1} \Big( V_{\mathbf{w}}(S_t) - G_t \Big)^2
+$$
+
+### Key Tradeoffs
+- **Pros:** Naturally handles continuous actions and stochastic optimal policies; guaranteed local ascent in expectation.
+- **Cons:** High variance because $G_t$ waits until episode end and sums every future reward — motivating **Actor-Critic** methods that bootstrap with a critic.

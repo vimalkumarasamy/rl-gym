@@ -1,0 +1,39 @@
+run_name: a2c_cartpole
+seed: 42
+device: cpu
+
+env:
+  name: gym_box
+  params:
+    env_id: CartPole-v1
+
+agent:
+  name: mlp_actor_critic
+  params:
+    hidden_dims: [64, 64]
+    activation: tanh
+
+algorithm:
+  name: a2c
+  params:
+    gamma: 0.99
+    gae_lambda: 0.95
+    lr_actor: 2.0e-3
+    lr_critic: 5.0e-3
+    value_coef: 0.5
+    entropy_coef: 0.01
+    normalize_advantages: true
+
+runner:
+  name: episode_loop
+  num_episodes: 300
+  max_steps_per_episode: 500
+  eval_every: 100
+  eval_episodes: 10
+  params:
+    update_mode: episode
+
+logging:
+  backends: [console, jsonl]
+  output_dir: outputs
+  log_every: 50

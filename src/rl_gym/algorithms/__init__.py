@@ -1,13 +1,24 @@
-"""Algorithms package (auto-registers Phase 1 algorithms)."""
+"""Algorithms package (auto-registers all algorithm families)."""
 
+from rl_gym.algorithms.actor_critic import AdvantageActorCritic, OneStepActorCritic
 from rl_gym.algorithms.bandits import EpsilonGreedyBandit, GradientBandit, UCBBandit
 from rl_gym.algorithms.dp import IterativePolicyEvaluation, PolicyIteration, ValueIteration
 from rl_gym.algorithms.mc import FirstVisitMCPrediction, MCControl, OffPolicyMC
+from rl_gym.algorithms.policy_gradient import REINFORCE
 from rl_gym.algorithms.td import SARSA, TD0, DynaQ, ExpectedSARSA, NStepSARSA, QLearning
+from rl_gym.algorithms.value_approx import (
+    DQN,
+    SemiGradientQLearning,
+    SemiGradientSARSA,
+    SemiGradientTD0,
+)
 
 __all__ = [
+    "DQN",
+    "REINFORCE",
     "SARSA",
     "TD0",
+    "AdvantageActorCritic",
     "DynaQ",
     "EpsilonGreedyBandit",
     "ExpectedSARSA",
@@ -17,8 +28,12 @@ __all__ = [
     "MCControl",
     "NStepSARSA",
     "OffPolicyMC",
+    "OneStepActorCritic",
     "PolicyIteration",
     "QLearning",
+    "SemiGradientQLearning",
+    "SemiGradientSARSA",
+    "SemiGradientTD0",
     "UCBBandit",
     "ValueIteration",
 ]

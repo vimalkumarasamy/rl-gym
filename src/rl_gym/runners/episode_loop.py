@@ -59,7 +59,7 @@ def run_episode_loop(
                 recent_optimal.append(float(step_res.info["is_optimal"]))
 
             info = dict(step_res.info)
-            if not step_res.done:
+            if not step_res.terminated:
                 next_out = agent.act(step_res.obs)
                 next_action = next_out.action
                 next_log_prob = next_out.log_prob
