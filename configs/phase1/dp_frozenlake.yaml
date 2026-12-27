@@ -1,0 +1,30 @@
+run_name: dp_value_iteration_frozenlake
+seed: 42
+device: cpu
+
+env:
+  name: gym_discrete
+  params:
+    env_id: FrozenLake-v1
+    is_slippery: true
+
+agent:
+  name: tabular_value
+  params: {}
+
+algorithm:
+  name: value_iteration
+  params:
+    gamma: 0.99
+    theta: 1.0e-8
+    max_sweeps: 10000
+
+runner:
+  name: planning_loop
+  max_steps_per_episode: 200
+  eval_episodes: 100
+
+logging:
+  backends: [console, jsonl]
+  output_dir: outputs
+  log_every: 1

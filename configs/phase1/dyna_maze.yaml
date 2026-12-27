@@ -1,0 +1,39 @@
+run_name: dyna_q_maze
+seed: 42
+device: cpu
+
+env:
+  name: dyna_maze
+  params:
+    max_steps: 1000
+
+agent:
+  name: q_table
+  params:
+    epsilon: 0.1
+    exploration: epsilon_greedy
+
+algorithm:
+  name: dyna_q
+  params:
+    alpha: 0.1
+    gamma: 0.95
+    planning_steps: 50
+
+buffer:
+  name: tabular_model
+  params: {}
+
+runner:
+  name: episode_loop
+  num_episodes: 50
+  max_steps_per_episode: 1000
+  eval_every: 25
+  eval_episodes: 10
+  params:
+    update_mode: step
+
+logging:
+  backends: [console, jsonl]
+  output_dir: outputs
+  log_every: 10

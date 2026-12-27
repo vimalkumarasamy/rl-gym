@@ -1,0 +1,119 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rl-gym"
+version = "0.1.0"
+description = "Personal modular RL research monorepo (tabular -> deep RL -> LLM alignment -> VLA -> AV)"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+
+# Ultra-lightweight core: Phase 1 tabular/DP/MC/TD runs with zero PyTorch overhead
+dependencies = [
+    "numpy>=1.26",
+    "gymnasium>=1.0",
+    "pydantic>=2.7",
+    "pyyaml>=6.0",
+    "tqdm>=4.66",
+]
+
+[project.optional-dependencies]
+# Daily macOS tooling
+dev = [
+    "pytest>=8.2",
+    "pytest-cov>=5.0",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "types-pyyaml>=6.0",
+]
+viz = [
+    "matplotlib>=3.9",
+    "tensorboard>=2.17",
+]
+wandb = [
+    "wandb>=0.17",
+]
+
+# Shared deep learning base (Apple Silicon MPS + Linux CUDA compatible)
+torch = [
+    "torch>=2.3",
+]
+
+# Phase 2a: macOS-compatible continuous control physics
+mujoco = [
+    "rl-gym[torch]",
+    "mujoco>=3.1",
+    "gymnasium[mujoco]>=1.0",
+]
+
+# Phase 2b: NVIDIA Isaac Lab (Linux/CUDA only — Isaac Sim/Lab itself installs via NVIDIA container/installer)
+isaac = [
+    "rl-gym[torch]; sys_platform == 'linux'",
+    "einops>=0.8; sys_platform == 'linux'",
+    "tensordict>=0.5; sys_platform == 'linux'",
+]
+
+# Phase 3: LLM post-training & alignment (PPO, DPO, GRPO)
+llm = [
+    "rl-gym[torch]",
+    "transformers>=4.44",
+    "datasets>=2.20",
+    "peft>=0.12",
+    "accelerate>=0.33",
+    "safetensors>=0.4",
+    # CUDA-only accelerators guarded so macOS install never fails:
+    "bitsandbytes>=0.43; sys_platform == 'linux'",
+]
+
+# Phase 4: Embodied AI & VLA (Open X-Embodiment / LeRobot datasets)
+vla = [
+    "rl-gym[llm]",
+    "torchvision>=0.18",
+    "pillow>=10.4",
+    "einops>=0.8",
+    "h5py>=3.11",
+    "opencv-python-headless>=4.10",
+]
+
+# Phase 5: Autonomous driving (lightweight data/geometry layer; vendor SDKs documented separately)
+av = [
+    "rl-gym[torch]",
+    "scipy>=1.13",
+    "shapely>=2.0",
+    "pyarrow>=17.0",
+    "polars>=1.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rl_gym"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = false
+warn_unused_ignores = true
+ignore_missing_imports = true
+disallow_untyped_defs = false
+check_untyped_defs = true
+packages = ["rl_gym"]
+mypy_path = "src"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = [
+    "mujoco: requires mujoco extra",
+    "isaac: requires Linux/CUDA Isaac Lab environment",
+    "llm: requires transformers/peft extra",
+    "vla: requires vla extra",
+    "av: requires av extra",
+    "mps: requires Apple Silicon MPS backend",
+]

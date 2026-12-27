@@ -1,0 +1,34 @@
+run_name: td_cliffwalking
+seed: 42
+device: cpu
+
+env:
+  name: gym_discrete
+  params:
+    env_id: CliffWalking-v1
+
+agent:
+  name: q_table
+  params:
+    epsilon: 0.1
+    exploration: epsilon_greedy
+
+algorithm:
+  name: q_learning
+  params:
+    alpha: 0.5
+    gamma: 1.0
+
+runner:
+  name: episode_loop
+  num_episodes: 500
+  max_steps_per_episode: 500
+  eval_every: 100
+  eval_episodes: 20
+  params:
+    update_mode: step
+
+logging:
+  backends: [console, jsonl]
+  output_dir: outputs
+  log_every: 100

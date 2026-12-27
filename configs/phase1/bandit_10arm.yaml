@@ -1,0 +1,33 @@
+run_name: bandit_10arm_eps_greedy
+seed: 42
+device: cpu
+
+env:
+  name: bandit
+  params:
+    k: 10
+    distribution: gaussian
+    reward_std: 1.0
+
+agent:
+  name: q_table
+  params:
+    epsilon: 0.1
+    exploration: epsilon_greedy
+
+algorithm:
+  name: bandit_epsilon_greedy
+  params:
+    alpha: null
+
+runner:
+  name: episode_loop
+  num_episodes: 1000
+  max_steps_per_episode: 1
+  params:
+    update_mode: step
+
+logging:
+  backends: [console, jsonl]
+  output_dir: outputs
+  log_every: 100
