@@ -156,6 +156,36 @@ $$
 = \mathbb{E}_\pi\!\Big[ G_t \, \nabla_\theta \ln \pi_\theta(A_t \mid S_t) \Big]
 $$
 
+### Parallel to Cross-Entropy / BCE (Reward-Weighted Maximum Likelihood)
+
+Policy Gradient looks remarkably like supervised classification loss — just **weighted by return/advantage instead of a fixed label**:
+
+- **Supervised Binary Cross-Entropy (BCE) / Cross-Entropy:** Someone hands you the true label $y$ (e.g. target class $a^*$), and you nudge $\ln \hat{y}$ (or $\ln \pi_\theta(a^* \mid s)$) **up** with weight $1$:
+
+$$
+\mathcal{L}_{\text{BCE}}(\theta) = -\big[ y \ln \hat{y} + (1 - y) \ln (1 - \hat{y}) \big]
+$$
+
+$$
+\mathcal{L}_{\text{CE}}(\theta) = -\mathbb{E}_{(s, a^*) \sim \text{data}} \Big[ 1 \cdot \ln \pi_\theta(a^* \mid s) \Big]
+$$
+
+- **Policy Gradient (Weighted Cross-Entropy):** Nobody hands you the right action label. You sample an action $A_t \sim \pi_\theta(\cdot \mid S_t)$ and weight its negative log-probability by how good it turned out ($q_\pi$, $G_t$, or advantage $\hat{A}_t$):
+
+$$
+\mathcal{L}_{\text{PG}}(\theta) = -\mathbb{E}_{(S_t, A_t) \sim \pi_\theta} \Big[ q_\pi(S_t, A_t) \cdot \ln \pi_\theta(A_t \mid S_t) \Big]
+$$
+
+For discrete actions in PyTorch, `-(log_probs * advantages)` is **mathematically identical** to `nn.CrossEntropyLoss(reduction="none")(logits, actions) * advantages`.
+
+| Aspect | Supervised BCE / Cross-Entropy | Policy Gradient |
+| :--- | :--- | :--- |
+| Where actions / labels come from | Fixed dataset $(s, a^*)$ | Sampled on-policy $A_t \sim \pi_\theta(\cdot \mid S_t)$ |
+| Weight on $-\ln \pi_\theta(a \mid s)$ | Always $+1$ (true label known) | Score $q_\pi(S_t, A_t)$, $G_t$, or signed advantage $\hat{A}_t$ |
+| Direction of update | Always push true label up | Push $\hat{A}_t > 0$ actions **up**; push $\hat{A}_t < 0$ actions **down** |
+
+> **Key difference:** In BCE, the target $y$ is fixed and ground-truth. In Policy Gradient, the score $q_\pi$ (or $\hat{A}_t$) acts as a **soft, signed confidence weight** on actions your own policy tried — making the policy imitate its best actions and steer away from its worst ones.
+
 ### Connection to Kakade & Langford (2002) — Performance Difference Lemma (PDL)
 
 Kakade & Langford (2002) do **not** prove the differential Policy Gradient Theorem (that is Sutton et al., 1999 / Sutton & Barto Section 13.2). Instead, they prove its exact **finite-step** counterpart comparing *any* new policy $\pi'$ against a baseline policy $\pi$:
