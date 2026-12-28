@@ -199,7 +199,7 @@ Notice how it mirrors the Policy Gradient Theorem closely: the visitation distri
 > **Discounted-case nuance (Thomas, 2014; Nota & Thomas, 2020):** When $\gamma < 1$, $\mu_\pi(s)$ is the **discounted** state distribution ($\propto \sum_t \gamma^t \Pr(S_t = s \mid s_0, \pi)$), not the undiscounted stationary distribution. Exact REINFORCE keeps a $\gamma^t$ factor at step $t$ (Sutton & Barto Section 13.3); modern deep RL (including [reinforce.py](reinforce.py)) usually drops $\gamma^t$ so later steps aren't starved of gradient signal, trading a small theoretical bias for much better empirical learning.
 
 - **Discrete actions:** $\pi_\theta(\cdot \mid s) = \text{Categorical}(\text{logits}=f_\theta(s))$.
-- **Continuous actions:** $\pi_\theta(\cdot \mid s) = \mathcal{N}(\mu_\theta(s), \, \operatorname{diag}(\sigma_{\theta}^{2}))$, where $\ln \pi_\theta(a \mid s) = \sum_j \ln \mathcal{N}(a_j; \mu_j(s), \sigma_{j}^{2})$.
+- **Continuous actions:** $\pi_\theta(\cdot \mid s) = \mathcal{N}(\mu_\theta(s), \, \text{diag}(\sigma_{\theta}^{2}))$, where $\ln \pi_\theta(a \mid s) = \sum_j \ln \mathcal{N}(a_j; \mu_j(s), \sigma_{j}^{2})$.
 
 ![Policy gradient intuition for discrete softmax and continuous Gaussian policies](assets/pg_intuition.png)
 
@@ -224,7 +224,7 @@ $$
 Estimate the advantage using a learned state-value network $V_w(s)$ and update it with MSE loss:
 
 $$
-\hat{A}_t = \operatorname{stop-grad}(G_t - V_w(S_t))
+\hat{A}_t = \text{stop-grad}(G_t - V_w(S_t))
 $$
 
 $$
@@ -236,7 +236,7 @@ Because $\sum_a b(s) \nabla_\theta \pi_\theta(a \mid s) = b(s) \nabla_\theta (1)
 ### Step 3 — Optional per-episode standardization (`normalize_returns=True`)
 
 $$
-\hat{A}_t \leftarrow \frac{\hat{A}_t - \bar{A}}{\operatorname{std}(A) + 10^{-8}}
+\hat{A}_t \leftarrow \frac{\hat{A}_t - \bar{A}}{\text{std}(A) + 10^{-8}}
 $$
 
 ### Step 4 — Minimize negative policy objective (+ entropy bonus)

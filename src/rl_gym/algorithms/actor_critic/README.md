@@ -25,13 +25,13 @@ Follows **Sutton & Barto Chapter 13.5** (as taught in the U of A RL Specializati
 2. **Semi-Gradient TD(0) Critic Update:**
 
    $$
-   \mathcal{L}_V(\mathbf{w}) = \frac{1}{2} \big(\operatorname{stop-grad}(y_t) - V_{\mathbf{w}}(S_t)\big)^2 \quad\Longrightarrow\quad \mathbf{w} \leftarrow \mathbf{w} + \alpha_{\mathbf{w}} \, \delta_t \, \nabla_{\mathbf{w}} V_{\mathbf{w}}(S_t)
+   \mathcal{L}_V(\mathbf{w}) = \frac{1}{2} \big(\text{stop-grad}(y_t) - V_{\mathbf{w}}(S_t)\big)^2 \quad\Longrightarrow\quad \mathbf{w} \leftarrow \mathbf{w} + \alpha_{\mathbf{w}} \, \delta_t \, \nabla_{\mathbf{w}} V_{\mathbf{w}}(S_t)
    $$
 
 3. **Policy Gradient Actor Update:**
 
    $$
-   \theta \leftarrow \theta + \alpha_\theta \, I_t \, \operatorname{stop-grad}(\delta_t) \, \nabla_\theta \ln \pi_\theta(A_t \mid S_t)
+   \theta \leftarrow \theta + \alpha_\theta \, I_t \, \text{stop-grad}(\delta_t) \, \nabla_\theta \ln \pi_\theta(A_t \mid S_t)
    $$
 
    (Implemented via `actor_loss = -(scale * delta.detach() * log_prob) - entropy_coef * entropy`.)
@@ -71,7 +71,7 @@ $$
 
 $$
 \begin{aligned}
-\mathcal{L}_{\text{actor}}(\theta) &= -\frac{1}{T} \sum_{t=0}^{T-1} \operatorname{stop-grad}(\tilde{A}_t) \ln \pi_\theta(A_t \mid S_t) \\
+\mathcal{L}_{\text{actor}}(\theta) &= -\frac{1}{T} \sum_{t=0}^{T-1} \text{stop-grad}(\tilde{A}_t) \ln \pi_\theta(A_t \mid S_t) \\
 \mathcal{L}_{\text{critic}}(\mathbf{w}) &= \frac{1}{T} \sum_{t=0}^{T-1} \Big( V_{\mathbf{w}}(S_t) - \hat{R}_t \Big)^2 \\
 \mathcal{L}_{\text{entropy}}(\theta) &= -\frac{1}{T} \sum_{t=0}^{T-1} \mathcal{H}\big(\pi_\theta(\cdot \mid S_t)\big) \\
 \mathcal{L}_{\text{total}} &= \mathcal{L}_{\text{actor}} + c_v \, \mathcal{L}_{\text{critic}} + c_e \, \mathcal{L}_{\text{entropy}}
