@@ -5,7 +5,13 @@
 - **Visuals script:** [make_visuals.py](make_visuals.py) (regenerates `assets/*.png` from real `CartPole-v1` runs)
 - **Agent:** `MLPPolicyAgent` (discrete `Categorical` or continuous diagonal `Normal`)
 - **Config:** `configs/policy_gradient/reinforce_cartpole.yaml`
-- **Reference:** Williams (1992); Sutton & Barto Sections 13.1–13.4
+- **References:**
+  - Williams, R. J. (1992). *Simple Statistical Gradient-Following Algorithms for Connectionist Reinforcement Learning*, Machine Learning 8(3–4), 229–256.
+  - Sutton, R. S., McAllester, D., Singh, S., & Mansour, Y. (1999). *Policy Gradient Methods for Reinforcement Learning with Function Approximation*, NeurIPS.
+  - Sutton, R. S., & Barto, A. G. (2018). *Reinforcement Learning: An Introduction* (2nd ed.), Sections 13.1–13.4.
+  - Thomas, P. S. (2014). *Bias in Natural Actor-Critic Algorithms*, ICML.
+  - Nota, C., & Thomas, P. S. (2020). *Is the Policy Gradient a Gradient?*, AAMAS.
+  - Silver, D. et al. (2014). *Deterministic Policy Gradient Algorithms*, ICML.
 
 Instead of learning action values and deriving an $\varepsilon$-greedy policy, policy gradient methods directly parameterize a differentiable stochastic policy $\pi_\theta(a \mid s)$ and maximize expected return:
 
@@ -15,13 +21,106 @@ $$
 
 ---
 
-## 1. The Policy Gradient Theorem
+## 1. The Policy Gradient Theorem (Step-by-Step Derivation)
 
-Differentiating through environment transition dynamics $p(s' \mid s, a)$ is intractable because the dynamics are unknown. Using the **log-derivative trick** $\nabla_\theta \pi_\theta(a \mid s) = \pi_\theta(a \mid s) \nabla_\theta \ln \pi_\theta(a \mid s)$, the dynamics drop out completely:
+We want $\nabla_\theta J(\theta)$ where $J(\theta) = v_{\pi_\theta}(s_0)$ (for a start-state distribution $\rho_0$, take $\sum_{s_0} \rho_0(s_0) v_{\pi_\theta}(s_0)$ — the exact same steps apply by linearity). Two steps are often skipped in textbooks:
+
+1. **Why does $\mu_\pi(s)$ appear *outside* $\nabla_\theta$ even though $\mu_\pi(s)$ depends on $\theta$?**
+2. **How do $\mu_\pi(s)$, $\pi_\theta(a \mid s)$, and $q_\pi(s, a)$ combine into $\mathbb{E}_\pi[\cdot]$?**
+
+Below is the complete derivation following Sutton et al. (1999) and Sutton & Barto (2018, Section 13.2).
+
+### Step 1 — Differentiate $v_\pi(s)$ using the product rule
+
+Start from the Bellman relation $v_\pi(s) = \sum_a \pi_\theta(a \mid s) \, q_\pi(s, a)$. **Both** $\pi_\theta$ and $q_\pi$ depend on $\theta$:
 
 $$
-\nabla_\theta J(\theta) \propto \sum_s \mu_\pi(s) \sum_a q_\pi(s, a) \nabla_\theta \pi_\theta(a \mid s) = \mathbb{E}_\pi\!\Big[ q_\pi(S_t, A_t) \, \nabla_\theta \ln \pi_\theta(A_t \mid S_t) \Big]
+\nabla_\theta v_\pi(s)
+= \nabla_\theta \left[ \sum_a \pi_\theta(a \mid s) \, q_\pi(s, a) \right]
+= \sum_a \Big[ q_\pi(s, a) \, \nabla_\theta \pi_\theta(a \mid s) + \pi_\theta(a \mid s) \, \nabla_\theta q_\pi(s, a) \Big]
 $$
+
+### Step 2 — Expand $\nabla_\theta q_\pi(s, a)$ (environment dynamics drop out)
+
+Write out the action-value function:
+
+$$
+q_\pi(s, a) = \sum_{s', r} p(s', r \mid s, a) \big[ r + \gamma \, v_\pi(s') \big]
+$$
+
+Neither the transition probability $p(s', r \mid s, a)$ nor the reward $r$ depends on $\theta$, so $\nabla_\theta$ passes straight through to $v_\pi(s')$:
+
+$$
+\nabla_\theta q_\pi(s, a) = \gamma \sum_{s'} p(s' \mid s, a) \, \nabla_\theta v_\pi(s')
+$$
+
+where $p(s' \mid s, a) = \sum_r p(s', r \mid s, a)$. Substituting this back into Step 1 gives a **linear recursion** for $\nabla_\theta v_\pi(s)$:
+
+$$
+\nabla_\theta v_\pi(s)
+= \underbrace{\sum_a q_\pi(s, a) \, \nabla_\theta \pi_\theta(a \mid s)}_{\phi(s)}
++ \gamma \sum_{s'} \underbrace{\left( \sum_a \pi_\theta(a \mid s) \, p(s' \mid s, a) \right)}_{\Pr(s \to s',\, 1,\, \pi)} \nabla_\theta v_\pi(s')
+$$
+
+Notice that **no $\nabla_\theta \mu_\pi(s)$ ever appears** — differentiating from the start state via the product rule keeps all $\theta$-dependence of future states inside $\nabla_\theta v_\pi(s')$.
+
+### Step 3 — Unroll the recursion: $\mu_\pi(s)$ is *born* outside $\nabla_\theta$
+
+Let $\Pr(s_0 \to s, k, \pi)$ be the probability of reaching state $s$ from $s_0$ in exactly $k$ steps under $\pi$ (with $\Pr(s_0 \to s, 0, \pi) = \mathbb{I}[s = s_0]$). Repeatedly substituting the recursion from Step 2 at $s = s_0$:
+
+$$
+\begin{aligned}
+\nabla_\theta v_\pi(s_0)
+&= \phi(s_0) + \gamma \sum_{s'} \Pr(s_0 \to s', 1, \pi) \, \nabla_\theta v_\pi(s') \\
+&= \phi(s_0) + \gamma \sum_{s'} \Pr(s_0 \to s', 1, \pi) \, \phi(s') + \gamma^2 \sum_{s''} \Pr(s_0 \to s'', 2, \pi) \, \nabla_\theta v_\pi(s'') \\
+&\;\,\vdots \\
+&= \sum_{s \in \mathcal{S}} \underbrace{\left( \sum_{k=0}^{\infty} \gamma^k \Pr(s_0 \to s, k, \pi) \right)}_{\eta(s)} \phi(s)
+\end{aligned}
+$$
+
+*(For an episodic task with $\gamma = 1$, $\eta(s)$ is the expected number of visits to state $s$ per episode, and $\sum_{s'} \eta(s') = \mathbb{E}[T]$, as in Sutton & Barto Eq. 13.6. For $\gamma < 1$, $\eta(s)$ is the discounted visitation weight with $\sum_{s'} \eta(s') = \frac{1}{1-\gamma}$.)*
+
+Normalize $\eta(s)$ into the **on-policy state visitation distribution** $\mu_\pi(s) = \dfrac{\eta(s)}{\sum_{s'} \eta(s')}$ (note that $\mu_\pi$ is *not* treated as a constant independent of $\theta$ — it emerged strictly outside $\nabla_\theta$ by collecting all $k$-step path probabilities in front of $\phi(s)$!):
+
+$$
+\nabla_\theta J(\theta)
+= \left( \sum_{s'} \eta(s') \right) \sum_s \mu_\pi(s) \sum_a q_\pi(s, a) \, \nabla_\theta \pi_\theta(a \mid s)
+\propto \sum_s \mu_\pi(s) \sum_a q_\pi(s, a) \, \nabla_\theta \pi_\theta(a \mid s)
+$$
+
+*(The proportionality constant $\sum_{s'} \eta(s')$ is independent of $s$ and $a$ — it is absorbed into the step size $\alpha$.)*
+
+### Step 4 — Log-derivative trick: absorb $\mu_\pi$ and $\pi_\theta$ into $\mathbb{E}_\pi[\cdot]$
+
+Use the calculus identity $\nabla_\theta \pi_\theta(a \mid s) = \pi_\theta(a \mid s) \, \nabla_\theta \ln \pi_\theta(a \mid s)$ to introduce $\pi_\theta(a \mid s)$ inside the inner sum:
+
+$$
+\nabla_\theta J(\theta)
+\propto \sum_s \mu_\pi(s) \sum_a \pi_\theta(a \mid s) \, q_\pi(s, a) \, \nabla_\theta \ln \pi_\theta(a \mid s)
+$$
+
+Now group the two probability weights together into the joint on-policy state–action distribution $d_\pi(s, a) = \mu_\pi(s) \, \pi_\theta(a \mid s)$:
+
+$$
+\nabla_\theta J(\theta)
+\propto \sum_{s, a} \underbrace{\mu_\pi(s) \, \pi_\theta(a \mid s)}_{\text{absorbed into } \mathbb{E}_\pi[\cdot]} \Big[ q_\pi(s, a) \, \nabla_\theta \ln \pi_\theta(a \mid s) \Big]
+= \mathbb{E}_{S_t \sim \mu_\pi,\, A_t \sim \pi_\theta}\!\Big[ q_\pi(S_t, A_t) \, \nabla_\theta \ln \pi_\theta(A_t \mid S_t) \Big]
+$$
+
+- **What gets absorbed into $\mathbb{E}_\pi[\cdot]$:** $\mu_\pi(s)$ (how often we visit state $s$) and $\pi_\theta(a \mid s)$ (how often we pick action $a$ in state $s$) combine into the sampling distribution of $(S_t, A_t)$ under $\pi_\theta$.
+- **What stays inside $\mathbb{E}_\pi[\cdot]$:** $q_\pi(S_t, A_t)$ is *not* a probability weight — it is a random quantity evaluated at the sampled $(S_t, A_t)$, sitting alongside $\nabla_\theta \ln \pi_\theta(A_t \mid S_t)$.
+
+### Step 5 — Replace $q_\pi(S_t, A_t)$ with the sampled return $G_t$
+
+Since $q_\pi(S_t, A_t) = \mathbb{E}_\pi[G_t \mid S_t, A_t]$, the **law of iterated expectation** (tower property) lets us swap in the actual discounted return from a sampled episode:
+
+$$
+\mathbb{E}_\pi\!\Big[ q_\pi(S_t, A_t) \, \nabla_\theta \ln \pi_\theta(A_t \mid S_t) \Big]
+= \mathbb{E}_\pi\!\Big[ \mathbb{E}_\pi[G_t \mid S_t, A_t] \, \nabla_\theta \ln \pi_\theta(A_t \mid S_t) \Big]
+= \mathbb{E}_\pi\!\Big[ G_t \, \nabla_\theta \ln \pi_\theta(A_t \mid S_t) \Big]
+$$
+
+> **Discounted-case nuance (Thomas, 2014; Nota & Thomas, 2020):** When $\gamma < 1$, $\mu_\pi(s)$ is the **discounted** state distribution ($\propto \sum_t \gamma^t \Pr(S_t = s \mid s_0, \pi)$), not the undiscounted stationary distribution. Exact REINFORCE keeps a $\gamma^t$ factor at step $t$ (Sutton & Barto Section 13.3); modern deep RL (including [reinforce.py](reinforce.py)) usually drops $\gamma^t$ so later steps aren't starved of gradient signal, trading a small theoretical bias for much better empirical learning.
 
 - **Discrete actions:** $\pi_\theta(\cdot \mid s) = \text{Categorical}(\text{logits}=f_\theta(s))$.
 - **Continuous actions:** $\pi_\theta(\cdot \mid s) = \mathcal{N}\!\big(\mu_\theta(s), \, \text{diag}(\sigma_\theta^2)\big)$, where $\ln \pi_\theta(a \mid s) = \sum_j \ln \mathcal{N}(a_j; \mu_j(s), \sigma_j^2)$.
