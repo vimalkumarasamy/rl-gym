@@ -199,7 +199,7 @@ Notice how it mirrors the Policy Gradient Theorem closely: the visitation distri
 > **Discounted-case nuance (Thomas, 2014; Nota & Thomas, 2020):** When $\gamma < 1$, $\mu_\pi(s)$ is the **discounted** state distribution ($\propto \sum_t \gamma^t \Pr(S_t = s \mid s_0, \pi)$), not the undiscounted stationary distribution. Exact REINFORCE keeps a $\gamma^t$ factor at step $t$ (Sutton & Barto Section 13.3); modern deep RL (including [reinforce.py](reinforce.py)) usually drops $\gamma^t$ so later steps aren't starved of gradient signal, trading a small theoretical bias for much better empirical learning.
 
 - **Discrete actions:** $\pi_\theta(\cdot \mid s) = \text{Categorical}(\text{logits}=f_\theta(s))$.
-- **Continuous actions:** $\pi_\theta(\cdot \mid s) = \mathcal{N}\!\big(\mu_\theta(s), \, \text{diag}(\sigma_\theta^2)\big)$, where $\ln \pi_\theta(a \mid s) = \sum_j \ln \mathcal{N}(a_j; \mu_j(s), \sigma_j^2)$.
+- **Continuous actions:** $\pi_\theta(\cdot \mid s) = \mathcal{N}(\mu_\theta(s), \, \operatorname{diag}(\sigma_{\theta}^{2}))$, where $\ln \pi_\theta(a \mid s) = \sum_j \ln \mathcal{N}(a_j; \mu_j(s), \sigma_{j}^{2})$.
 
 ![Policy gradient intuition for discrete softmax and continuous Gaussian policies](assets/pg_intuition.png)
 
@@ -213,10 +213,10 @@ Replaces the unknown $q_\pi(S_t, A_t)$ with an unbiased **Monte Carlo return** $
 
 ### Step 1 — Compute Monte Carlo returns backward
 
-From $t = T-1$ down to $0$:
+From $t = T - 1$ down to $0$:
 
 $$
-G_t = \sum_{k=0}^{T-t-1} \gamma^k R_{t+k+1}
+G_t = \sum_{k=0}^{T-t-1} \gamma^{k} R_{t+k+1}
 $$
 
 ### Step 2 — Subtract optional learned baseline (`use_baseline=True`)
@@ -224,11 +224,11 @@ $$
 Estimate the advantage using a learned state-value network $V_w(s)$ and update it with MSE loss:
 
 $$
-\hat{A}_t = \operatorname{stop-grad}\big( G_t - V_w(S_t) \big)
+\hat{A}_t = \operatorname{stop-grad}(G_t - V_w(S_t))
 $$
 
 $$
-\mathcal{L}_V(w) = \frac{1}{T} \sum_{t=0}^{T-1} \big( V_w(S_t) - G_t \big)^2
+\mathcal{L}_V(w) = \frac{1}{T} \sum_{t=0}^{T-1} (V_w(S_t) - G_t)^{2}
 $$
 
 Because $\sum_a b(s) \nabla_\theta \pi_\theta(a \mid s) = b(s) \nabla_\theta (1) = 0$, subtracting any state-dependent baseline leaves the expected gradient **unbiased** while lowering variance.
@@ -244,7 +244,7 @@ $$
 With $\beta_{\text{ent}}$ equal to `entropy_coef` and $\mathcal{H}(\pi) = -\mathbb{E}[\ln \pi(a \mid s)]$:
 
 $$
-\mathcal{L}_\pi(\theta) = -\frac{1}{T} \sum_{t=0}^{T-1} \hat{A}_t \ln \pi_\theta(A_t \mid S_t) - \beta_{\text{ent}} \cdot \frac{1}{T} \sum_{t=0}^{T-1} \mathcal{H}\big(\pi_\theta(\cdot \mid S_t)\big)
+\mathcal{L}_\pi(\theta) = -\frac{1}{T} \sum_{t=0}^{T-1} \hat{A}_t \ln \pi_\theta(A_t \mid S_t) - \beta_{\text{ent}} \cdot \frac{1}{T} \sum_{t=0}^{T-1} \mathcal{H}(\pi_\theta(\cdot \mid S_t))
 $$
 
 ### Why Subtract a Baseline? (Visual Proof + Real `CartPole-v1` Ablation)
