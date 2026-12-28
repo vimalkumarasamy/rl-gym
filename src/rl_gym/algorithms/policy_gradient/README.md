@@ -211,33 +211,41 @@ Notice how it mirrors the Policy Gradient Theorem closely: the visitation distri
 
 Replaces the unknown $q_\pi(S_t, A_t)$ with an unbiased **Monte Carlo return** $G_t$ from a completed episode:
 
-1. Compute returns backward from $t = T-1$ down to $0$:
+### Step 1 — Compute Monte Carlo returns backward
 
-   $$
-   G_t = \sum_{k=0}^{T-t-1} \gamma^k R_{t+k+1}
-   $$
+From $t = T-1$ down to $0$:
 
-2. *(Optional baseline `use_baseline=True`)* Estimate advantage with learned $V_{\mathbf{w}}(s)$ and update the baseline network:
+$$
+G_t = \sum_{k=0}^{T-t-1} \gamma^k R_{t+k+1}
+$$
 
-   $$
-   \hat{A}_t = \operatorname{stop-grad}\big( G_t - V_{\mathbf{w}}(S_t) \big), \qquad \mathcal{L}_V(\mathbf{w}) = \frac{1}{T} \sum_{t=0}^{T-1} \Big( V_{\mathbf{w}}(S_t) - G_t \Big)^2
-   $$
+### Step 2 — Subtract optional learned baseline (`use_baseline=True`)
 
-   Because $\sum_a b(s) \nabla_\theta \pi_\theta(a \mid s) = b(s) \nabla_\theta (1) = 0$, subtracting any state-dependent baseline leaves the expected gradient **unbiased** while lowering variance.
+Estimate the advantage using a learned state-value network $V_w(s)$ and update it with MSE loss:
 
-3. *(Optional `normalize_returns=True`)* Standardize per episode:
+$$
+\hat{A}_t = \operatorname{stop-grad}\big( G_t - V_w(S_t) \big)
+$$
 
-   $$
-   \hat{A}_t \leftarrow \frac{\hat{A}_t - \bar{A}}{\text{std}(A) + 10^{-8}}
-   $$
+$$
+\mathcal{L}_V(w) = \frac{1}{T} \sum_{t=0}^{T-1} \big( V_w(S_t) - G_t \big)^2
+$$
 
-4. Minimize negative policy objective (+ optional entropy bonus $\beta_{\text{ent}}$ = `entropy_coef`):
+Because $\sum_a b(s) \nabla_\theta \pi_\theta(a \mid s) = b(s) \nabla_\theta (1) = 0$, subtracting any state-dependent baseline leaves the expected gradient **unbiased** while lowering variance.
 
-   $$
-   \mathcal{L}_{\pi}(\theta) = -\frac{1}{T} \sum_{t=0}^{T-1} \hat{A}_t \ln \pi_\theta(A_t \mid S_t) - \beta_{\text{ent}} \cdot \frac{1}{T} \sum_{t=0}^{T-1} \mathcal{H}\big(\pi_\theta(\cdot \mid S_t)\big)
-   $$
+### Step 3 — Optional per-episode standardization (`normalize_returns=True`)
 
-   where $\mathcal{H}(\pi) = -\mathbb{E}[\ln \pi(a \mid s)]$.
+$$
+\hat{A}_t \leftarrow \frac{\hat{A}_t - \bar{A}}{\operatorname{std}(A) + 10^{-8}}
+$$
+
+### Step 4 — Minimize negative policy objective (+ entropy bonus)
+
+With $\beta_{\text{ent}}$ equal to `entropy_coef` and $\mathcal{H}(\pi) = -\mathbb{E}[\ln \pi(a \mid s)]$:
+
+$$
+\mathcal{L}_\pi(\theta) = -\frac{1}{T} \sum_{t=0}^{T-1} \hat{A}_t \ln \pi_\theta(A_t \mid S_t) - \beta_{\text{ent}} \cdot \frac{1}{T} \sum_{t=0}^{T-1} \mathcal{H}\big(\pi_\theta(\cdot \mid S_t)\big)
+$$
 
 ### Why Subtract a Baseline? (Visual Proof + Real `CartPole-v1` Ablation)
 
