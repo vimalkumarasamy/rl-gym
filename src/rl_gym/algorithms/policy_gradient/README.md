@@ -69,32 +69,62 @@ $$
 
 Notice that **no $\nabla_\theta \mu_\pi(s)$ ever appears** — differentiating from the start state via the product rule keeps all $\theta$-dependence of future states inside $\nabla_\theta v_\pi(s')$.
 
-### Step 3 — Unroll the recursion: $\mu_\pi(s)$ is *born* outside $\nabla_\theta$
+### Step 3 — Unroll the recursion: $\mu_\pi(s)$ is born outside $\nabla_\theta$
 
-Let $\Pr(s_0 \to s, k, \pi)$ be the probability of reaching state $s$ from $s_0$ in exactly $k$ steps under $\pi$ (with $\Pr(s_0 \to s, 0, \pi) = \mathbb{I}[s = s_0]$). Repeatedly substituting the recursion from Step 2 at $s = s_0$:
+Let $\Pr(s_0 \to x, k, \pi)$ be the probability of reaching state $x$ from $s_0$ in exactly $k$ steps under $\pi$ (with $\Pr(s_0 \to x, 0, \pi) = 1$ if $x = s_0$, else $0$). Repeatedly substituting the recursion from Step 2 at $s = s_0$:
+
+First unroll (substitute $\nabla_\theta v_\pi(x)$ once):
 
 $$
-\begin{aligned}
 \nabla_\theta v_\pi(s_0)
-&= \phi(s_0) + \gamma \sum_{s'} \Pr(s_0 \to s', 1, \pi) \, \nabla_\theta v_\pi(s') \\
-&= \phi(s_0) + \gamma \sum_{s'} \Pr(s_0 \to s', 1, \pi) \, \phi(s') + \gamma^2 \sum_{s''} \Pr(s_0 \to s'', 2, \pi) \, \nabla_\theta v_\pi(s'') \\
-&= \sum_{s \in \mathcal{S}} \eta(s) \, \phi(s)
-\end{aligned}
+= \phi(s_0) + \gamma \sum_x \Pr(s_0 \to x, 1, \pi) \, \phi(x) + \gamma^2 \sum_y \Pr(s_0 \to y, 2, \pi) \, \nabla_\theta v_\pi(y)
 $$
 
-where $\eta(s) = \sum_{k=0}^{\infty} \gamma^k \Pr(s_0 \to s, k, \pi)$ is the total (discounted) visitation weight of state $s$ starting from $s_0$.
+Unrolling forever collects every $k$-step path probability in front of $\phi(s)$:
 
-*(For an episodic task with $\gamma = 1$, $\eta(s)$ is the expected number of visits to state $s$ per episode, and $\sum_{s'} \eta(s') = \mathbb{E}[T]$, as in Sutton & Barto Eq. 13.6. For $\gamma < 1$, $\eta(s)$ is the discounted visitation weight with $\sum_{s'} \eta(s') = \frac{1}{1-\gamma}$.)*
+$$
+\nabla_\theta v_\pi(s_0) = \sum_{s \in \mathcal{S}} \eta(s) \, \phi(s)
+$$
 
-Normalize $\eta(s)$ into the **on-policy state visitation distribution** $\mu_\pi(s) = \dfrac{\eta(s)}{\sum_{s'} \eta(s')}$ (note that $\mu_\pi$ is *not* treated as a constant independent of $\theta$ — it emerged strictly outside $\nabla_\theta$ by collecting all $k$-step path probabilities in front of $\phi(s)$!):
+where the total (discounted) visitation weight of state $s$ starting from $s_0$ is:
+
+$$
+\eta(s) = \sum_{k=0}^{\infty} \gamma^k \Pr(s_0 \to s, k, \pi)
+$$
+
+#### From $\eta(s)$ to $\mu_\pi(s)$ (normalizing weights into a probability distribution)
+
+Right now $\eta(s) \ge 0$ is **not** a probability distribution because its weights do not sum to $1$. Call their total sum $Z$:
+
+$$
+Z = \sum_{x \in \mathcal{S}} \eta(x)
+$$
+
+- **Episodic ($\gamma = 1$):** $Z = \mathbb{E}[T]$ (the average episode length — e.g. $200$ instead of $1$; see Sutton & Barto Eq. 13.6).
+- **Discounted ($\gamma < 1$):** since $\sum_x \Pr(s_0 \to x, k, \pi) = 1$ at each step $k$, $Z = \sum_{k=0}^{\infty} \gamma^k = \frac{1}{1 - \gamma}$ (e.g. $100$ for $\gamma = 0.99$).
+
+Define the normalized **on-policy state visitation distribution** (now $\mu_\pi(s) \ge 0$ and $\sum_s \mu_\pi(s) = 1$):
+
+$$
+\mu_\pi(s) = \frac{\eta(s)}{Z}
+$$
+
+Multiply and divide the gradient by $Z$ (which changes nothing algebraically):
 
 $$
 \nabla_\theta J(\theta)
-= \left( \sum_{s'} \eta(s') \right) \sum_s \mu_\pi(s) \sum_a q_\pi(s, a) \, \nabla_\theta \pi_\theta(a \mid s)
-\propto \sum_s \mu_\pi(s) \sum_a q_\pi(s, a) \, \nabla_\theta \pi_\theta(a \mid s)
+= \sum_s \eta(s) \, \phi(s)
+= Z \sum_s \frac{\eta(s)}{Z} \, \phi(s)
+= Z \sum_s \mu_\pi(s) \sum_a q_\pi(s, a) \, \nabla_\theta \pi_\theta(a \mid s)
 $$
 
-*(The proportionality constant $\sum_{s'} \eta(s')$ is independent of $s$ and $a$ — it is absorbed into the step size $\alpha$.)*
+Because $Z$ does not depend on $s$ or $a$, we drop it into the proportionality symbol (in code, it is absorbed into the step size $\alpha$):
+
+$$
+\nabla_\theta J(\theta) \propto \sum_s \mu_\pi(s) \sum_a q_\pi(s, a) \, \nabla_\theta \pi_\theta(a \mid s)
+$$
+
+Why normalize $\eta(s)$ into $\mu_\pi(s)$? Because you can only turn a weighted sum into an **expectation** $\mathbb{E}_\pi[\cdot]$ once the weights sum to $1$ — which sets up Step 4 directly.
 
 ### Step 4 — Log-derivative trick: absorb $\mu_\pi$ and $\pi_\theta$ into $\mathbb{E}_\pi[\cdot]$
 
