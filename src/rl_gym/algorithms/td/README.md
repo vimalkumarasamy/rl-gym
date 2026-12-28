@@ -16,9 +16,11 @@ Temporal-Difference (TD) methods combine Monte Carlo's model-free sampling with 
 1. Bootstrap target: $y_t = R_{t+1} + \gamma \cdot \mathbb{I}[\neg\text{terminated}] \cdot V(S_{t+1})$.
 2. TD error: $\delta_t = y_t - V(S_t)$.
 3. Update:
-$$
-V(S_t) \leftarrow V(S_t) + \alpha \, \delta_t
-$$
+
+   $$
+   V(S_t) \leftarrow V(S_t) + \alpha \, \delta_t
+   $$
+
 - Biased (uses current $V(S_{t+1})$) but typically **lower variance** and faster convergence than MC.
 
 ---
@@ -26,12 +28,15 @@ $$
 ## 2. SARSA — On-Policy TD Control ([sarsa.py](sarsa.py))
 
 Uses the actual next action $A_{t+1}$ chosen by the behavior policy (State–Action–Reward–State–Action):
+
 1. Bootstrap target: $y_t = R_{t+1} + \gamma \cdot \mathbb{I}[\neg\text{terminated}] \cdot Q(S_{t+1}, A_{t+1})$.
 2. TD error: $\delta_t = y_t - Q(S_t, A_t)$.
 3. Update:
-$$
-Q(S_t, A_t) \leftarrow Q(S_t, A_t) + \alpha \, \delta_t
-$$
+
+   $$
+   Q(S_t, A_t) \leftarrow Q(S_t, A_t) + \alpha \, \delta_t
+   $$
+
 Because it backs up $Q(S_{t+1}, A_{t+1})$ under its own exploratory actions, SARSA learns **safer online policies** (e.g., staying away from the cliff edge in `CliffWalking-v1` under $\varepsilon$-greedy exploration).
 
 ---
@@ -39,12 +44,15 @@ Because it backs up $Q(S_{t+1}, A_{t+1})$ under its own exploratory actions, SAR
 ## 3. Q-Learning — Off-Policy TD Control ([q_learning.py](q_learning.py))
 
 Directly approximates the optimal action-value function $q_*$ independent of the behavior policy:
+
 1. Bootstrap target: $y_t = R_{t+1} + \gamma \cdot \mathbb{I}[\neg\text{terminated}] \cdot \max_a Q(S_{t+1}, a)$.
 2. TD error: $\delta_t = y_t - Q(S_t, A_t)$.
 3. Update:
-$$
-Q(S_t, A_t) \leftarrow Q(S_t, A_t) + \alpha \, \delta_t
-$$
+
+   $$
+   Q(S_t, A_t) \leftarrow Q(S_t, A_t) + \alpha \, \delta_t
+   $$
+
 Learns the optimal greedy policy (e.g., the $-13$ cliff-edge path in `CliffWalking-v1`), though exploratory $\varepsilon$ steps can incur larger online penalties near hazards.
 
 ---
@@ -52,15 +60,15 @@ Learns the optimal greedy policy (e.g., the $-13$ cliff-edge path in `CliffWalki
 ## 4. Expected SARSA ([expected_sarsa.py](expected_sarsa.py))
 
 Replaces the sampled $Q(S_{t+1}, A_{t+1})$ with its exact expectation under the current policy $\pi$:
+
 $$
-\bar{Q}(S_{t+1}) = \sum_a \pi(a \mid S_{t+1}) \, Q(S_{t+1}, a)
+\begin{aligned}
+\bar{Q}(S_{t+1}) &= \sum_a \pi(a \mid S_{t+1}) \, Q(S_{t+1}, a) \\
+\delta_t &= R_{t+1} + \gamma \cdot \mathbb{I}[\neg\text{terminated}] \cdot \bar{Q}(S_{t+1}) - Q(S_t, A_t) \\
+Q(S_t, A_t) &\leftarrow Q(S_t, A_t) + \alpha \, \delta_t
+\end{aligned}
 $$
-$$
-\delta_t = R_{t+1} + \gamma \cdot \mathbb{I}[\neg\text{terminated}] \cdot \bar{Q}(S_{t+1}) - Q(S_t, A_t)
-$$
-$$
-Q(S_t, A_t) \leftarrow Q(S_t, A_t) + \alpha \, \delta_t
-$$
+
 Eliminates the sampling variance over $A_{t+1}$ — often allows larger step sizes $\alpha$ and smoother convergence than SARSA.
 
 ---
@@ -68,10 +76,13 @@ Eliminates the sampling variance over $A_{t+1}$ — often allows larger step siz
 ## 5. $n$-Step SARSA ([n_step_sarsa.py](n_step_sarsa.py))
 
 Interpolates smoothly between 1-step SARSA ($n=1$) and Monte Carlo ($n \to \infty$) using the **$n$-step return**:
+
 $$
 G_{t:t+n} = \sum_{k=0}^{\min(n, T-t)-1} \gamma^k R_{t+k+1} + \mathbb{I}[t+n < T] \, \gamma^n Q(S_{t+n}, A_{t+n})
 $$
+
 *(If the episode ends due to time-limit truncation rather than true termination, we bootstrap $\gamma^{T-t} \max_a Q(S_T, a)$ at the horizon.)*
+
 $$
 Q(S_t, A_t) \leftarrow Q(S_t, A_t) + \alpha \big[ G_{t:t+n} - Q(S_t, A_t) \big]
 $$

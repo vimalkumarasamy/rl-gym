@@ -14,10 +14,20 @@ def test_mujoco_inverted_pendulum_smoke() -> None:
     pytest.importorskip("mujoco")
     env = MuJoCoEnvAdapter(env_id="InvertedPendulum-v5")
     try:
+        assert env.obs_dim == 4
+        assert env.action_dim == 1
+        assert env.is_discrete_action is False
+        assert env.num_actions == 0
+
         obs, info = env.reset(seed=42)
         assert isinstance(obs, np.ndarray)
         assert obs.dtype == np.float32
+        assert obs.shape == (env.obs_dim,)
         assert isinstance(info, dict)
+
+        # Out-of-bounds action should be safely clipped when clip_actions=True.
+        clipped_res = env.step(np.array([999.0], dtype=np.float32))
+        assert clipped_res.obs.shape == obs.shape
 
         for _ in range(20):
             action = env.action_space.sample()

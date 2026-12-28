@@ -1,0 +1,40 @@
+run_name: a2c_inverted_pendulum
+seed: 42
+device: cpu
+
+env:
+  name: mujoco
+  params:
+    env_id: InvertedPendulum-v5
+    clip_actions: true
+
+agent:
+  name: mlp_actor_critic
+  params:
+    hidden_dims: [64, 64]
+    activation: tanh
+
+algorithm:
+  name: a2c
+  params:
+    gamma: 0.99
+    gae_lambda: 0.95
+    lr_actor: 2.0e-3
+    lr_critic: 5.0e-3
+    value_coef: 0.5
+    entropy_coef: 0.0
+    normalize_advantages: true
+
+runner:
+  name: episode_loop
+  num_episodes: 300
+  max_steps_per_episode: 1000
+  eval_every: 100
+  eval_episodes: 10
+  params:
+    update_mode: episode
+
+logging:
+  backends: [console, jsonl]
+  output_dir: outputs
+  log_every: 50

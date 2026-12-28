@@ -25,6 +25,7 @@ class MuJoCoEnvAdapter:
         self,
         env_id: str = "InvertedPendulum-v5",
         render_mode: str | None = None,
+        clip_actions: bool = True,
         **gym_kwargs: Any,
     ) -> None:
         try:
@@ -36,18 +37,39 @@ class MuJoCoEnvAdapter:
             ) from exc
 
         self.env_id = env_id
+        self.clip_actions = bool(clip_actions)
         self._env = gym.make(env_id, render_mode=render_mode, **gym_kwargs)
         self.observation_space = self._env.observation_space
         self.action_space = self._env.action_space
 
+        if not isinstance(self.observation_space, gym.spaces.Box):
+            raise TypeError(
+                f"MuJoCoEnvAdapter expects Box observation_space, got "
+                f"{type(self.observation_space).__name__} for '{env_id}'."
+            )
+        if not isinstance(self.action_space, gym.spaces.Box):
+            raise TypeError(
+                f"MuJoCoEnvAdapter expects Box action_space, got "
+                f"{type(self.action_space).__name__} for '{env_id}'."
+            )
+
+        self.obs_dim = int(np.prod(self.observation_space.shape))
+        self.action_dim = int(np.prod(self.action_space.shape))
+        self.is_discrete_action = False
+        self.num_actions = 0
+
     def reset(self, *, seed: int | None = None) -> tuple[np.ndarray, dict[str, Any]]:
         obs, info = self._env.reset(seed=seed)
-        return np.asarray(obs, dtype=np.float32), dict(info)
+        return np.asarray(obs, dtype=np.float32).reshape(-1), dict(info)
 
     def step(self, action: np.ndarray) -> StepResult[np.ndarray]:
-        obs, reward, terminated, truncated, info = self._env.step(action)
+        assert isinstance(self.action_space, gym.spaces.Box)
+        env_action = np.asarray(action, dtype=np.float32).reshape(self.action_space.shape)
+        if self.clip_actions:
+            env_action = np.clip(env_action, self.action_space.low, self.action_space.high)
+        obs, reward, terminated, truncated, info = self._env.step(env_action)
         return StepResult(
-            obs=np.asarray(obs, dtype=np.float32),
+            obs=np.asarray(obs, dtype=np.float32).reshape(-1),
             reward=float(reward),
             terminated=bool(terminated),
             truncated=bool(truncated),
