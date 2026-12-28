@@ -12,6 +12,7 @@
   - Thomas, P. S. (2014). *Bias in Natural Actor-Critic Algorithms*, ICML.
   - Nota, C., & Thomas, P. S. (2020). *Is the Policy Gradient a Gradient?*, AAMAS.
   - Silver, D. et al. (2014). *Deterministic Policy Gradient Algorithms*, ICML.
+  - Kakade, S., & Langford, J. (2002). *Approximately Optimal Approximate Reinforcement Learning*, ICML — proves the Performance Difference Lemma and Conservative Policy Iteration (foundation of TRPO/PPO).
 
 Instead of learning action values and deriving an $\varepsilon$-greedy policy, policy gradient methods directly parameterize a differentiable stochastic policy $\pi_\theta(a \mid s)$ and maximize expected return:
 
@@ -54,12 +55,16 @@ $$
 \nabla_\theta q_\pi(s, a) = \gamma \sum_{s'} p(s' \mid s, a) \, \nabla_\theta v_\pi(s')
 $$
 
-where $p(s' \mid s, a) = \sum_r p(s', r \mid s, a)$. Substituting this back into Step 1 gives a **linear recursion** for $\nabla_\theta v_\pi(s)$:
+where $p(s' \mid s, a) = \sum_r p(s', r \mid s, a)$. Define the shorthand:
 
 $$
-\nabla_\theta v_\pi(s)
-= \underbrace{\sum_a q_\pi(s, a) \, \nabla_\theta \pi_\theta(a \mid s)}_{\phi(s)}
-+ \gamma \sum_{s'} \underbrace{\left( \sum_a \pi_\theta(a \mid s) \, p(s' \mid s, a) \right)}_{\Pr(s \to s',\, 1,\, \pi)} \nabla_\theta v_\pi(s')
+\phi(s) = \sum_a q_\pi(s, a) \, \nabla_\theta \pi_\theta(a \mid s), \qquad \Pr(s \to s', 1, \pi) = \sum_a \pi_\theta(a \mid s) \, p(s' \mid s, a)
+$$
+
+Substituting back into Step 1 gives a **linear recursion** for $\nabla_\theta v_\pi(s)$:
+
+$$
+\nabla_\theta v_\pi(s) = \phi(s) + \gamma \sum_{s'} \Pr(s \to s', 1, \pi) \, \nabla_\theta v_\pi(s')
 $$
 
 Notice that **no $\nabla_\theta \mu_\pi(s)$ ever appears** — differentiating from the start state via the product rule keeps all $\theta$-dependence of future states inside $\nabla_\theta v_\pi(s')$.
@@ -73,10 +78,11 @@ $$
 \nabla_\theta v_\pi(s_0)
 &= \phi(s_0) + \gamma \sum_{s'} \Pr(s_0 \to s', 1, \pi) \, \nabla_\theta v_\pi(s') \\
 &= \phi(s_0) + \gamma \sum_{s'} \Pr(s_0 \to s', 1, \pi) \, \phi(s') + \gamma^2 \sum_{s''} \Pr(s_0 \to s'', 2, \pi) \, \nabla_\theta v_\pi(s'') \\
-&\;\,\vdots \\
-&= \sum_{s \in \mathcal{S}} \underbrace{\left( \sum_{k=0}^{\infty} \gamma^k \Pr(s_0 \to s, k, \pi) \right)}_{\eta(s)} \phi(s)
+&= \sum_{s \in \mathcal{S}} \eta(s) \, \phi(s)
 \end{aligned}
 $$
+
+where $\eta(s) = \sum_{k=0}^{\infty} \gamma^k \Pr(s_0 \to s, k, \pi)$ is the total (discounted) visitation weight of state $s$ starting from $s_0$.
 
 *(For an episodic task with $\gamma = 1$, $\eta(s)$ is the expected number of visits to state $s$ per episode, and $\sum_{s'} \eta(s') = \mathbb{E}[T]$, as in Sutton & Barto Eq. 13.6. For $\gamma < 1$, $\eta(s)$ is the discounted visitation weight with $\sum_{s'} \eta(s') = \frac{1}{1-\gamma}$.)*
 
@@ -103,8 +109,8 @@ Now group the two probability weights together into the joint on-policy state–
 
 $$
 \nabla_\theta J(\theta)
-\propto \sum_{s, a} \underbrace{\mu_\pi(s) \, \pi_\theta(a \mid s)}_{\text{absorbed into } \mathbb{E}_\pi[\cdot]} \Big[ q_\pi(s, a) \, \nabla_\theta \ln \pi_\theta(a \mid s) \Big]
-= \mathbb{E}_{S_t \sim \mu_\pi,\, A_t \sim \pi_\theta}\!\Big[ q_\pi(S_t, A_t) \, \nabla_\theta \ln \pi_\theta(A_t \mid S_t) \Big]
+\propto \sum_{s, a} \mu_\pi(s) \, \pi_\theta(a \mid s) \Big[ q_\pi(s, a) \, \nabla_\theta \ln \pi_\theta(a \mid s) \Big]
+= \mathbb{E}_{S_t \sim \mu_\pi, \, A_t \sim \pi_\theta} \Big[ q_\pi(S_t, A_t) \, \nabla_\theta \ln \pi_\theta(A_t \mid S_t) \Big]
 $$
 
 - **What gets absorbed into $\mathbb{E}_\pi[\cdot]$:** $\mu_\pi(s)$ (how often we visit state $s$) and $\pi_\theta(a \mid s)$ (how often we pick action $a$ in state $s$) combine into the sampling distribution of $(S_t, A_t)$ under $\pi_\theta$.
@@ -119,6 +125,16 @@ $$
 = \mathbb{E}_\pi\!\Big[ \mathbb{E}_\pi[G_t \mid S_t, A_t] \, \nabla_\theta \ln \pi_\theta(A_t \mid S_t) \Big]
 = \mathbb{E}_\pi\!\Big[ G_t \, \nabla_\theta \ln \pi_\theta(A_t \mid S_t) \Big]
 $$
+
+### Connection to Kakade & Langford (2002) — Performance Difference Lemma (PDL)
+
+Kakade & Langford (2002) do **not** prove the differential Policy Gradient Theorem (that is Sutton et al., 1999 / Sutton & Barto Section 13.2). Instead, they prove its exact **finite-step** counterpart comparing *any* new policy $\pi'$ against a baseline policy $\pi$:
+
+$$
+v_{\pi'}(s_0) - v_\pi(s_0) = \frac{1}{1 - \gamma} \, \mathbb{E}_{s \sim \mu_{\pi'}, \, a \sim \pi'(\cdot \mid s)} \Big[ A_\pi(s, a) \Big]
+$$
+
+Notice how it mirrors the Policy Gradient Theorem closely: the visitation distribution $\mu_{\pi'}$ sits outside $A_\pi(s, a)$, and using a local approximation $\mu_{\pi'} \approx \mu_\pi$ lets you take safe, bounded steps (**Conservative Policy Iteration**), which directly led to **TRPO** and **PPO**.
 
 > **Discounted-case nuance (Thomas, 2014; Nota & Thomas, 2020):** When $\gamma < 1$, $\mu_\pi(s)$ is the **discounted** state distribution ($\propto \sum_t \gamma^t \Pr(S_t = s \mid s_0, \pi)$), not the undiscounted stationary distribution. Exact REINFORCE keeps a $\gamma^t$ factor at step $t$ (Sutton & Barto Section 13.3); modern deep RL (including [reinforce.py](reinforce.py)) usually drops $\gamma^t$ so later steps aren't starved of gradient signal, trading a small theoretical bias for much better empirical learning.
 
