@@ -106,25 +106,32 @@ def main() -> None:
 
         max_steps = args.max_steps or cfg.runner.max_steps_per_episode
         frames: list[np.ndarray] = []
-        raw_env = env._env
+        render_fn = getattr(env, "render", None) or env._env.render
 
         for ep in range(args.episodes):
             obs, _ = env.reset(seed=args.seed + ep)
             ep_ret = 0.0
             steps = 0
+            last_info: dict[str, Any] = {}
             for step in range(max_steps):
                 if args.mode == "record" and (step % max(1, args.frame_skip) == 0):
-                    frame = raw_env.render()
+                    frame = render_fn()
                     if frame is not None:
                         frames.append(np.asarray(frame))
                 action = agent.act(obs, deterministic=True).action
                 res = env.step(action)
-                ep_ret += float(res.reward)
+                ep_ret += float(res.info.get("raw_reward", res.reward))
+                last_info = res.info
                 steps += 1
                 obs = res.obs
                 if res.done:
                     break
-            print(f"Episode {ep + 1}: return={ep_ret:.2f} | length={steps}")
+            extra = ""
+            if "distance" in last_info:
+                extra += f" | final_dist={last_info['distance']:.3f}m"
+            if "is_success" in last_info:
+                extra += f" | success={last_info['is_success']}"
+            print(f"Episode {ep + 1}: return={ep_ret:.2f} | length={steps}{extra}")
 
         if args.mode == "record":
             if not frames:
