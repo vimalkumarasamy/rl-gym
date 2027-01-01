@@ -30,11 +30,14 @@ $$
    - `terminate_on_success: false` (default): arm must **reach and hold** until the 100-step time limit (`truncated=True`, critic keeps bootstrapping).
    - Set `terminate_on_success: true` to test **reach-and-stop** (`terminated=True`, bootstrap = `0`).
 
-## Demo Rollout (PPO, 62 s on CPU)
+## Demo Rollout: Before vs. After (PPO, 62 s on CPU)
 
-![Franka Emika Panda reaching 4 random targets with 1-6mm precision](assets/demos/panda_reach.gif)
+Same 4 random target spheres (`seed=123..126`):
 
-*Eval result (4/4 consecutive random targets):* `0.004 m`, `0.002 m`, `0.001 m`, `0.006 m` final end-effector error (`eval_mean_return = 232.6 ± 3.7` out of `~250` theoretical max).
+| Before Training (Untrained Random Policy) | After Training (PPO, 204k steps / 62 s) |
+| :---: | :---: |
+| ![Franka Panda untrained flailing](assets/demos/panda_before.gif) | ![Franka Panda reaching 4 targets](assets/demos/panda_reach.gif) |
+| `0/4` success — missed by `0.30–1.16 m` (`return: -81 to -10`) | **`4/4` success** — **`1–6 mm`** error (`return: +231 to +234`) |
 
 ## Commands
 
