@@ -7,6 +7,7 @@ from typing import Any
 import gymnasium as gym
 import numpy as np
 
+from rl_gym.core.normalizer import RunningMeanStd
 from rl_gym.core.registry import ENVS
 from rl_gym.core.types import StepResult
 
@@ -14,6 +15,9 @@ from rl_gym.core.types import StepResult
 @ENVS.register("mujoco")
 class MuJoCoEnvAdapter:
     """Thin wrapper over Gymnasium MuJoCo environments.
+
+    Supports optional action clipping and online observation normalization
+    (automatically frozen during ``evaluate_agent`` via ``set_eval_mode``).
 
     Note for macOS: headless training/eval runs under normal ``python``.
     Interactive viewer windows (``render_mode="human"``) require ``mjpython``.
@@ -26,6 +30,8 @@ class MuJoCoEnvAdapter:
         env_id: str = "InvertedPendulum-v5",
         render_mode: str | None = None,
         clip_actions: bool = True,
+        normalize_obs: bool = False,
+        obs_clip: float = 10.0,
         **gym_kwargs: Any,
     ) -> None:
         try:
@@ -38,6 +44,9 @@ class MuJoCoEnvAdapter:
 
         self.env_id = env_id
         self.clip_actions = bool(clip_actions)
+        self.normalize_obs = bool(normalize_obs)
+        self.obs_clip = float(obs_clip)
+        self._eval_mode = False
         self._env = gym.make(env_id, render_mode=render_mode, **gym_kwargs)
         self.observation_space = self._env.observation_space
         self.action_space = self._env.action_space
@@ -57,10 +66,25 @@ class MuJoCoEnvAdapter:
         self.action_dim = int(np.prod(self.action_space.shape))
         self.is_discrete_action = False
         self.num_actions = 0
+        self.obs_rms: RunningMeanStd | None = (
+            RunningMeanStd((self.obs_dim,)) if self.normalize_obs else None
+        )
+
+    def set_eval_mode(self, eval_mode: bool) -> None:
+        """Freeze observation normalization statistics during evaluation."""
+        self._eval_mode = bool(eval_mode)
+
+    def _process_obs(self, obs: np.ndarray) -> np.ndarray:
+        flat = np.asarray(obs, dtype=np.float32).reshape(-1)
+        if self.obs_rms is None:
+            return flat
+        if not self._eval_mode:
+            self.obs_rms.update(flat)
+        return self.obs_rms.normalize(flat, clip=self.obs_clip)
 
     def reset(self, *, seed: int | None = None) -> tuple[np.ndarray, dict[str, Any]]:
         obs, info = self._env.reset(seed=seed)
-        return np.asarray(obs, dtype=np.float32).reshape(-1), dict(info)
+        return self._process_obs(obs), dict(info)
 
     def step(self, action: np.ndarray) -> StepResult[np.ndarray]:
         assert isinstance(self.action_space, gym.spaces.Box)
@@ -69,7 +93,7 @@ class MuJoCoEnvAdapter:
             env_action = np.clip(env_action, self.action_space.low, self.action_space.high)
         obs, reward, terminated, truncated, info = self._env.step(env_action)
         return StepResult(
-            obs=np.asarray(obs, dtype=np.float32).reshape(-1),
+            obs=self._process_obs(obs),
             reward=float(reward),
             terminated=bool(terminated),
             truncated=bool(truncated),

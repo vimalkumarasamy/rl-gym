@@ -28,6 +28,7 @@ Every algorithm family folder in `src/rl_gym/algorithms/` is self-contained: its
 | **Policy Gradient** | REINFORCE (+ Baseline) | [reinforce.py](policy_gradient/reinforce.py) | [policy_gradient/README.md](policy_gradient/README.md) | On-policy | No (MC return) | Neural MLP | Discrete / Continuous |
 | **Actor-Critic** | One-Step Actor-Critic | [one_step_ac.py](actor_critic/one_step_ac.py) | [actor_critic/README.md](actor_critic/README.md) | On-policy | Yes (1-step TD) | Neural MLP | Discrete / Continuous |
 | **Actor-Critic** | A2C (with GAE($\lambda$)) | [a2c.py](actor_critic/a2c.py) | [actor_critic/README.md](actor_critic/README.md) | On-policy | Yes (GAE($\lambda$)) | Neural MLP | Discrete / Continuous |
+| **PPO** | PPO-Clip (with GAE($\lambda$)) | [ppo.py](ppo/ppo.py) | [ppo/README.md](ppo/README.md) | On-policy (multi-epoch) | Yes (GAE($\lambda$)) | Neural MLP | Discrete / Continuous |
 
 ## Shared Notation
 

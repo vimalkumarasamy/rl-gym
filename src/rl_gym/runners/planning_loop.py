@@ -23,22 +23,29 @@ def evaluate_agent(
     seed: int = 0,
 ) -> MetricsDict:
     """Run deterministic evaluation episodes and return summary metrics."""
+    has_eval_mode = hasattr(env, "set_eval_mode")
+    if has_eval_mode:
+        env.set_eval_mode(True)
     returns: list[float] = []
     lengths: list[int] = []
-    for ep in range(num_episodes):
-        obs, _ = env.reset(seed=seed + ep)
-        ep_return = 0.0
-        steps = 0
-        for _ in range(max_steps):
-            action = agent.act(obs, deterministic=True).action
-            result = env.step(action)
-            ep_return += float(result.reward)
-            steps += 1
-            obs = result.obs
-            if result.done:
-                break
-        returns.append(ep_return)
-        lengths.append(steps)
+    try:
+        for ep in range(num_episodes):
+            obs, _ = env.reset(seed=seed + ep)
+            ep_return = 0.0
+            steps = 0
+            for _ in range(max_steps):
+                action = agent.act(obs, deterministic=True).action
+                result = env.step(action)
+                ep_return += float(result.reward)
+                steps += 1
+                obs = result.obs
+                if result.done:
+                    break
+            returns.append(ep_return)
+            lengths.append(steps)
+    finally:
+        if has_eval_mode:
+            env.set_eval_mode(False)
     return {
         "eval_mean_return": float(np.mean(returns)),
         "eval_std_return": float(np.std(returns)),
