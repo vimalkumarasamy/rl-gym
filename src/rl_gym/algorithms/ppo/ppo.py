@@ -41,6 +41,9 @@ class PPO:
         normalize_advantages: bool = True,
         max_grad_norm: float = 0.5,
         target_kl: float | None = None,
+        orthogonal_init: bool = False,
+        anneal_lr: bool = False,
+        total_updates: int | None = None,
         seed: int = 0,
     ) -> None:
         import torch
@@ -59,18 +62,46 @@ class PPO:
         self.normalize_advantages = bool(normalize_advantages)
         self.max_grad_norm = float(max_grad_norm)
         self.target_kl = None if target_kl is None else float(target_kl)
+        self.lr_actor_init = float(lr_actor)
+        self.lr_critic_init = float(lr_critic)
+        self.anneal_lr = bool(anneal_lr)
+        self.total_updates = None if total_updates is None else max(1, int(total_updates))
+        self._update_count = 0
         self._rng = np.random.default_rng(seed)
+
+        if orthogonal_init:
+            self._apply_orthogonal_init()
 
         self._all_params = list(self.agent.policy_net.parameters()) + list(
             self.agent.value_net.parameters()
         )
         self.optimizer = torch.optim.Adam(
             [
-                {"params": self.agent.policy_net.parameters(), "lr": float(lr_actor)},
-                {"params": self.agent.value_net.parameters(), "lr": float(lr_critic)},
+                {"params": self.agent.policy_net.parameters(), "lr": self.lr_actor_init},
+                {"params": self.agent.value_net.parameters(), "lr": self.lr_critic_init},
             ],
             eps=1e-5,
         )
+
+    def _apply_orthogonal_init(self) -> None:
+        """Apply CleanRL-style orthogonal init (hidden=sqrt(2), actor head=0.01, critic=1.0)."""
+        import torch.nn as nn
+
+        def _init_sequential(module: nn.Module, out_gain: float) -> None:
+            linear_layers = [m for m in module.modules() if isinstance(m, nn.Linear)]
+            for idx, layer in enumerate(linear_layers):
+                gain = out_gain if idx == len(linear_layers) - 1 else float(np.sqrt(2.0))
+                nn.init.orthogonal_(layer.weight, gain=gain)
+                if layer.bias is not None:
+                    nn.init.constant_(layer.bias, 0.0)
+
+        policy_mod = getattr(self.agent.policy_net, "mean_net", self.agent.policy_net)
+        _init_sequential(policy_mod, out_gain=0.01)
+        _init_sequential(self.agent.value_net, out_gain=1.0)
+        if hasattr(self.agent.policy_net, "log_std"):
+            import torch
+
+            torch.nn.init.constant_(self.agent.policy_net.log_std, 0.0)
 
     def _compute_gae(
         self, batch: list[Transition[np.ndarray, Any]]
@@ -112,6 +143,12 @@ class PPO:
 
         if not batch:
             return {"policy_loss": 0.0, "value_loss": 0.0}
+
+        if self.anneal_lr and self.total_updates is not None:
+            frac = max(0.0, 1.0 - (self._update_count / self.total_updates))
+            self.optimizer.param_groups[0]["lr"] = max(1e-6, frac * self.lr_actor_init)
+            self.optimizer.param_groups[1]["lr"] = max(1e-6, frac * self.lr_critic_init)
+        self._update_count += 1
 
         device = self.agent.device
         n = len(batch)
@@ -239,4 +276,5 @@ class PPO:
             "clip_fraction": float(np.mean(clip_fracs)),
             "explained_variance": explained_var,
             "epochs_run": float(epochs_run),
+            "lr_actor": float(self.optimizer.param_groups[0]["lr"]),
         }

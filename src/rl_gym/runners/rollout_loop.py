@@ -51,7 +51,7 @@ def run_rollout_loop(
             out = agent.act(obs)
             step_res = env.step(out.action)
             global_step += 1
-            ep_return += float(step_res.reward)
+            ep_return += float(step_res.info.get("raw_reward", step_res.reward))
             ep_len += 1
 
             batch.append(
@@ -107,12 +107,14 @@ def run_rollout_loop(
             save_checkpoint(
                 agent,
                 run_dir / f"checkpoint_u{update_idx}.pkl",
+                env=env,
                 metadata={"run_name": cfg.run_name, "update": update_idx, "metrics": summary},
             )
 
     save_checkpoint(
         agent,
         run_dir / "checkpoint_final.pkl",
+        env=env,
         metadata={
             "run_name": cfg.run_name,
             "updates": num_updates,

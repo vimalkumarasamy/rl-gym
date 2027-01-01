@@ -1,0 +1,54 @@
+run_name: ppo_hopper_cleanrl
+seed: 42
+device: cpu
+
+env:
+  name: mujoco
+  params:
+    env_id: Hopper-v5
+    clip_actions: true
+    normalize_obs: true
+    obs_clip: 10.0
+    normalize_reward: true
+    reward_gamma: 0.99
+    reward_clip: 10.0
+
+agent:
+  name: mlp_actor_critic
+  params:
+    hidden_dims: [64, 64]
+    activation: tanh
+
+algorithm:
+  name: ppo
+  params:
+    gamma: 0.99
+    gae_lambda: 0.95
+    clip_eps: 0.2
+    n_epochs: 10
+    minibatch_size: 64
+    lr_actor: 3.0e-4
+    lr_critic: 3.0e-4
+    value_coef: 0.5
+    entropy_coef: 0.0
+    clip_value: true
+    normalize_advantages: true
+    max_grad_norm: 0.5
+    orthogonal_init: true
+    anneal_lr: true
+    total_updates: 490
+
+runner:
+  name: rollout_loop
+  max_steps_per_episode: 1000
+  eval_episodes: 5
+  params:
+    rollout_steps: 2048
+    total_timesteps: 1003520
+    eval_every_updates: 50
+
+logging:
+  backends: [console, jsonl]
+  output_dir: outputs
+  log_every: 50
+  checkpoint_every: 100

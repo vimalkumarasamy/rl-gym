@@ -60,3 +60,26 @@ class RunningMeanStd:
         self.mean = np.asarray(state["mean"], dtype=np.float64)
         self.var = np.asarray(state["var"], dtype=np.float64)
         self.count = float(state["count"])  # type: ignore[arg-type]
+
+
+class RewardNormalizer:
+    """Scales rewards by running std of discounted returns (without mean shifting).
+
+    Matches OpenAI Baselines / CleanRL ``NormalizeReward``: preserves reward sign
+    and survival bonus while keeping critic targets well-scaled for PPO.
+    """
+
+    def __init__(self, gamma: float = 0.99, clip: float = 10.0) -> None:
+        self.gamma = float(gamma)
+        self.clip = float(clip)
+        self._rms = RunningMeanStd(shape=())
+        self._ret = 0.0
+
+    def normalize(self, reward: float, done: bool) -> float:
+        self._ret = self._ret * self.gamma + float(reward)
+        self._rms.update(np.array([self._ret], dtype=np.float64))
+        scaled = float(reward) / float(np.sqrt(self._rms.var + 1e-8))
+        if done:
+            self._ret = 0.0
+        return float(np.clip(scaled, -self.clip, self.clip))
+

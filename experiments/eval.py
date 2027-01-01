@@ -61,7 +61,7 @@ def main() -> None:
     env = ENVS.build(cfg.env.name, **cfg.env.params)
     try:
         agent = _build_agent(cfg.agent.name, cfg.agent.params, env, cfg.seed).to(device)
-        meta = load_checkpoint(agent, args.checkpoint)
+        meta = load_checkpoint(agent, args.checkpoint, env=env)
         metrics = evaluate_agent(
             env=env,
             agent=agent,

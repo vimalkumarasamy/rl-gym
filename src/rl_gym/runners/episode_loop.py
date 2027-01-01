@@ -131,12 +131,14 @@ def run_episode_loop(
             save_checkpoint(
                 agent,
                 run_dir / f"checkpoint_ep{episode}.pkl",
+                env=env,
                 metadata={"run_name": cfg.run_name, "episode": episode, "metrics": summary},
             )
 
     save_checkpoint(
         agent,
         run_dir / "checkpoint_final.pkl",
+        env=env,
         metadata={
             "run_name": cfg.run_name,
             "episode": cfg.runner.num_episodes,

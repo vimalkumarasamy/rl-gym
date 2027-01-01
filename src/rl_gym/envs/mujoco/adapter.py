@@ -7,7 +7,7 @@ from typing import Any
 import gymnasium as gym
 import numpy as np
 
-from rl_gym.core.normalizer import RunningMeanStd
+from rl_gym.core.normalizer import RewardNormalizer, RunningMeanStd
 from rl_gym.core.registry import ENVS
 from rl_gym.core.types import StepResult
 
@@ -16,8 +16,9 @@ from rl_gym.core.types import StepResult
 class MuJoCoEnvAdapter:
     """Thin wrapper over Gymnasium MuJoCo environments.
 
-    Supports optional action clipping and online observation normalization
-    (automatically frozen during ``evaluate_agent`` via ``set_eval_mode``).
+    Supports optional action clipping, online observation normalization, and
+    training-only reward scaling (all frozen/bypassed during ``evaluate_agent``
+    via ``set_eval_mode`` so eval always reports true raw returns).
 
     Note for macOS: headless training/eval runs under normal ``python``.
     Interactive viewer windows (``render_mode="human"``) require ``mjpython``.
@@ -32,6 +33,9 @@ class MuJoCoEnvAdapter:
         clip_actions: bool = True,
         normalize_obs: bool = False,
         obs_clip: float = 10.0,
+        normalize_reward: bool = False,
+        reward_gamma: float = 0.99,
+        reward_clip: float = 10.0,
         **gym_kwargs: Any,
     ) -> None:
         try:
@@ -46,6 +50,7 @@ class MuJoCoEnvAdapter:
         self.clip_actions = bool(clip_actions)
         self.normalize_obs = bool(normalize_obs)
         self.obs_clip = float(obs_clip)
+        self.normalize_reward = bool(normalize_reward)
         self._eval_mode = False
         self._env = gym.make(env_id, render_mode=render_mode, **gym_kwargs)
         self.observation_space = self._env.observation_space
@@ -69,9 +74,14 @@ class MuJoCoEnvAdapter:
         self.obs_rms: RunningMeanStd | None = (
             RunningMeanStd((self.obs_dim,)) if self.normalize_obs else None
         )
+        self.reward_rms: RewardNormalizer | None = (
+            RewardNormalizer(gamma=reward_gamma, clip=reward_clip)
+            if self.normalize_reward
+            else None
+        )
 
     def set_eval_mode(self, eval_mode: bool) -> None:
-        """Freeze observation normalization statistics during evaluation."""
+        """Freeze observation normalization and return raw rewards during evaluation."""
         self._eval_mode = bool(eval_mode)
 
     def _process_obs(self, obs: np.ndarray) -> np.ndarray:
@@ -92,12 +102,21 @@ class MuJoCoEnvAdapter:
         if self.clip_actions:
             env_action = np.clip(env_action, self.action_space.low, self.action_space.high)
         obs, reward, terminated, truncated, info = self._env.step(env_action)
+        raw_reward = float(reward)
+        out_info = dict(info)
+        out_info["raw_reward"] = raw_reward
+        if self.reward_rms is not None and not self._eval_mode:
+            scaled_reward = self.reward_rms.normalize(
+                raw_reward, done=bool(terminated or truncated)
+            )
+        else:
+            scaled_reward = raw_reward
         return StepResult(
             obs=self._process_obs(obs),
-            reward=float(reward),
+            reward=scaled_reward,
             terminated=bool(terminated),
             truncated=bool(truncated),
-            info=dict(info),
+            info=out_info,
         )
 
     def close(self) -> None:

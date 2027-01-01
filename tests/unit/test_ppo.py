@@ -99,3 +99,44 @@ def test_ppo_update_discrete_and_continuous(env_id: str) -> None:
         assert 0.0 <= metrics["clip_fraction"] <= 1.0
     finally:
         env.close()
+
+
+def test_checkpoint_round_trips_obs_rms(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from types import SimpleNamespace
+
+    from rl_gym.core.checkpoint import load_checkpoint, save_checkpoint
+
+    class _DummyAgent:
+        def __init__(self) -> None:
+            self.w = np.array([1.0, 2.0], dtype=np.float32)
+
+        def act(self, obs, *, deterministic: bool = False, **kwargs):  # type: ignore[no-untyped-def]
+            raise NotImplementedError
+
+        def state_dict(self) -> dict[str, object]:
+            return {"w": self.w.copy()}
+
+        def load_state_dict(self, state: dict[str, object]) -> None:
+            self.w = np.asarray(state["w"], dtype=np.float32)
+
+        def to(self, device: str) -> _DummyAgent:
+            return self
+
+    rms = RunningMeanStd(shape=(3,))
+    rms.update(np.array([[10.0, -5.0, 2.0], [12.0, -3.0, 4.0]]))
+    env_save = SimpleNamespace(obs_rms=rms)
+    ckpt_path = tmp_path / "ckpt.pkl"
+
+    save_checkpoint(_DummyAgent(), ckpt_path, env=env_save, metadata={"step": 10})
+
+    rms_loaded = RunningMeanStd(shape=(3,))
+    env_load = SimpleNamespace(obs_rms=rms_loaded)
+    agent_loaded = _DummyAgent()
+    agent_loaded.w = np.zeros(2, dtype=np.float32)
+    meta = load_checkpoint(agent_loaded, ckpt_path, env=env_load)
+
+    assert meta["has_obs_rms"] is True
+    assert np.allclose(agent_loaded.w, [1.0, 2.0])
+    assert np.allclose(rms_loaded.mean, rms.mean)
+    assert np.allclose(rms_loaded.var, rms.var)
+    assert rms_loaded.count == pytest.approx(rms.count)
