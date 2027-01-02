@@ -51,7 +51,7 @@ def test_panda_reach_contract_and_reward_terms() -> None:
 
 
 @pytest.mark.mujoco
-@pytest.mark.parametrize("mode", ["v1_sparse", "v2_reach", "v3_lift", "v4_full"])
+@pytest.mark.parametrize("mode", ["v1_sparse", "v2_reach", "v3_lift", "v4_full", "v5_clean"])
 def test_panda_pick_lift_reward_modes(mode: str) -> None:
     pytest.importorskip("mujoco")
     env = PandaPickLiftEnvAdapter(
@@ -71,10 +71,14 @@ def test_panda_pick_lift_reward_modes(mode: str) -> None:
         assert "reward_sparse" in res.info
         assert "reward_lift" in res.info
         assert "reward_grasp" in res.info
+        assert "reward_pose" in res.info
         if mode == "v1_sparse":
             assert res.info["reward_reach"] == 0.0
             assert res.info["reward_lift"] == 0.0
         else:
             assert res.info["reward_reach"] < 0.0
+        if mode == "v5_clean":
+            assert res.info["reward_grasp"] == 0.0
+            assert res.info["reward_pose"] <= 0.0
     finally:
         env.close()

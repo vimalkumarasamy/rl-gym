@@ -4,11 +4,12 @@ Uses the exact same Panda arm as ``reach.py``, swapping the ghost target for a
 solid dynamic cube (freejoint + mass + friction + collisions) and adding an 8th
 gripper open/close action.
 
-Supports 4 apples-to-apples reward ablations via ``reward_mode``:
+Supports 5 apples-to-apples reward ablations via ``reward_mode``:
   - ``v1_sparse``: +10 only when cube is lifted above target height (sparse signal!).
   - ``v2_reach``:  v1_sparse + dense -dist(ee, cube) compass.
   - ``v3_lift``:   v2_reach + precision kernel + lift-height shaping.
   - ``v4_full``:   v3_lift + grasp bonus - smoothness penalty - harsh-impact penalty.
+  - ``v5_clean``:  v4_full with grasp bonus gated behind lift > 2 cm + ready-pose regularization.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from rl_gym.core.normalizer import RewardNormalizer, RunningMeanStd
 from rl_gym.core.registry import ENVS
 from rl_gym.core.types import StepResult
 
-RewardMode = Literal["v1_sparse", "v2_reach", "v3_lift", "v4_full"]
+RewardMode = Literal["v1_sparse", "v2_reach", "v3_lift", "v4_full", "v5_clean"]
 
 _DEFAULT_SCENE = Path(__file__).resolve().parent / "assets" / "pick_scene.xml"
 _TCP_LOCAL_OFFSET = np.array([0.0, 0.0, 0.1034], dtype=np.float64)
@@ -66,7 +67,7 @@ class PandaPickLiftEnvAdapter:
     ) -> None:
         import mujoco
 
-        if reward_mode not in {"v1_sparse", "v2_reach", "v3_lift", "v4_full"}:
+        if reward_mode not in {"v1_sparse", "v2_reach", "v3_lift", "v4_full", "v5_clean"}:
             raise ValueError(f"Unknown reward_mode '{reward_mode}'.")
 
         self._mujoco = mujoco
@@ -224,10 +225,11 @@ class PandaPickLiftEnvAdapter:
         r_grasp = 0.0
         r_ctrl = 0.0
         r_impact = 0.0
+        r_pose = 0.0
 
-        if self.reward_mode in {"v2_reach", "v3_lift", "v4_full"}:
+        if self.reward_mode in {"v2_reach", "v3_lift", "v4_full", "v5_clean"}:
             r_reach = -dist
-        if self.reward_mode in {"v3_lift", "v4_full"}:
+        if self.reward_mode in {"v3_lift", "v4_full", "v5_clean"}:
             r_precision = 1.0 * float(np.exp(-10.0 * dist))
             r_lift = 10.0 * cube_lift
         if self.reward_mode == "v4_full":
@@ -236,8 +238,18 @@ class PandaPickLiftEnvAdapter:
             r_ctrl = -0.01 * float(np.sum(np.square(act)))
             if cube_speed > 1.0:
                 r_impact = -0.5 * (cube_speed - 1.0)
+        elif self.reward_mode == "v5_clean":
+            # Progress-gated grasp bonus: only pays once cube is actually lifted off the floor.
+            if cube_lift > 0.02 and dist < 0.045 and self._finger_width() < 0.065:
+                r_grasp = 1.5
+            r_ctrl = -0.01 * float(np.sum(np.square(act)))
+            if cube_speed > 1.0:
+                r_impact = -0.5 * (cube_speed - 1.0)
+            # Gentle posture regularization toward the natural ready pose (fixes awkward twists).
+            pose_err = float(np.sum(np.square(self.data.qpos[:7] - self._ready_arm_qpos)))
+            r_pose = -0.05 * pose_err
 
-        total = r_sparse + r_reach + r_precision + r_lift + r_grasp + r_ctrl + r_impact
+        total = r_sparse + r_reach + r_precision + r_lift + r_grasp + r_ctrl + r_impact + r_pose
         return total, {
             "reward_sparse": r_sparse,
             "reward_reach": r_reach,
@@ -246,6 +258,7 @@ class PandaPickLiftEnvAdapter:
             "reward_grasp": r_grasp,
             "reward_ctrl": r_ctrl,
             "reward_impact": r_impact,
+            "reward_pose": r_pose,
         }
 
     def step(self, action: np.ndarray) -> StepResult[np.ndarray]:
