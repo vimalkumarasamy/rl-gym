@@ -1,0 +1,56 @@
+run_name: panda_pick_v2_reach
+seed: 42
+device: cpu
+
+env:
+  name: panda_pick_lift
+  params:
+    reward_mode: v2_reach
+    frame_skip: 20
+    max_episode_steps: 100
+    action_scale: 0.05
+    target_lift_height: 0.12
+    terminate_on_success: false
+    clip_actions: true
+    normalize_obs: true
+    normalize_reward: true
+
+agent:
+  name: mlp_actor_critic
+  params:
+    hidden_dims: [128, 128]
+    activation: tanh
+
+algorithm:
+  name: ppo
+  params:
+    gamma: 0.99
+    gae_lambda: 0.95
+    clip_eps: 0.2
+    n_epochs: 10
+    minibatch_size: 64
+    lr_actor: 3.0e-4
+    lr_critic: 3.0e-4
+    value_coef: 0.5
+    entropy_coef: 0.0
+    clip_value: true
+    normalize_advantages: true
+    max_grad_norm: 0.5
+    orthogonal_init: true
+    anneal_lr: true
+    total_updates: 150
+
+runner:
+  name: rollout_loop
+  max_steps_per_episode: 100
+  eval_episodes: 10
+  params:
+    rollout_steps: 2048
+    total_timesteps: 307200
+    eval_every_updates: 50
+
+logging:
+  backends: [console, jsonl]
+  output_dir: outputs
+  log_every: 50
+  checkpoint_every: 0

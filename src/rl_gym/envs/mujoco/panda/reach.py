@@ -19,9 +19,7 @@ from rl_gym.core.normalizer import RewardNormalizer, RunningMeanStd
 from rl_gym.core.registry import ENVS
 from rl_gym.core.types import StepResult
 
-_DEFAULT_SCENE = (
-    Path(__file__).resolve().parent / "assets" / "franka_emika_panda" / "reach_scene.xml"
-)
+_DEFAULT_SCENE = Path(__file__).resolve().parent / "assets" / "reach_scene.xml"
 _TCP_LOCAL_OFFSET = np.array([0.0, 0.0, 0.1034], dtype=np.float64)
 
 

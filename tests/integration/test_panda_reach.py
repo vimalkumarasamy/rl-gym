@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from rl_gym.core.protocols import EnvAdapter
-from rl_gym.envs.mujoco import PandaReachEnvAdapter
+from rl_gym.envs.mujoco import PandaPickLiftEnvAdapter, PandaReachEnvAdapter
 
 
 @pytest.mark.mujoco
@@ -46,5 +46,35 @@ def test_panda_reach_contract_and_reward_terms() -> None:
             res = env.step(np.zeros(7, dtype=np.float32))
         assert res.truncated is True
         assert res.terminated is False
+    finally:
+        env.close()
+
+
+@pytest.mark.mujoco
+@pytest.mark.parametrize("mode", ["v1_sparse", "v2_reach", "v3_lift", "v4_full"])
+def test_panda_pick_lift_reward_modes(mode: str) -> None:
+    pytest.importorskip("mujoco")
+    env = PandaPickLiftEnvAdapter(
+        reward_mode=mode,  # type: ignore[arg-type]
+        max_episode_steps=5,
+        normalize_obs=True,
+    )
+    try:
+        assert isinstance(env, EnvAdapter)
+        assert env.obs_dim == 28
+        assert env.action_dim == 8
+        obs, info = env.reset(seed=0)
+        assert obs.shape == (28,)
+        assert "cube_lift" in info
+        res = env.step(np.zeros(8, dtype=np.float32))
+        assert res.obs.shape == (28,)
+        assert "reward_sparse" in res.info
+        assert "reward_lift" in res.info
+        assert "reward_grasp" in res.info
+        if mode == "v1_sparse":
+            assert res.info["reward_reach"] == 0.0
+            assert res.info["reward_lift"] == 0.0
+        else:
+            assert res.info["reward_reach"] < 0.0
     finally:
         env.close()

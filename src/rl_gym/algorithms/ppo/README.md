@@ -135,15 +135,15 @@ Notice that **DPO closes the circle** back to our BCE parallel in [policy_gradie
 
 ## 5. `Hopper-v5` Demo: Why Scaling, Orthogonal Init & LR Decay Matter
 
-Same `PPO` math, same `64x64` MLP, same 1M steps — adding `RewardNormalizer`, orthogonal init, and linear LR decay broke `Hopper-v5` out of the lunge-and-fall trap (`876.5` → `3,310.7`, `3.55x` farther, `0` falls):
+Same `PPO` math, same `64x64` MLP, same 1M steps — adding `RewardNormalizer`, orthogonal init, and linear LR decay broke `Hopper-v5` out of the lunge-and-fall trap (`876.5` → `3,310.7`, `3.55x` farther, `0` falls). See full bot specs in [../../envs/mujoco/hopper/README.md](../../envs/mujoco/hopper/README.md):
 
 | Before: Lunge & Fall (`876.5`, 227 steps, 5.21 m) | After: Rhythmic Hopping (`3,310.7`, 1,000 steps, 18.50 m) |
 | :---: | :---: |
-| ![Hopper before CleanRL tricks](assets/hopper_before.gif) | ![Hopper after CleanRL tricks](assets/hopper_after.gif) |
+| ![Hopper before CleanRL tricks](../../envs/mujoco/hopper/assets/hopper_before.gif) | ![Hopper after CleanRL tricks](../../envs/mujoco/hopper/assets/hopper_after.gif) |
 
 ## 6. Next Stop: Real MuJoCo Robots & the 3 Hard Skills
 
-See [../../envs/mujoco/README.md](../../envs/mujoco/README.md) for our imported **Franka Emika Panda** reaching environment (4/4 targets reached within 1–6 mm precision in 62 seconds on CPU).
+See [../../envs/mujoco/panda/README.md](../../envs/mujoco/panda/README.md) for our imported **Franka Emika Panda** reaching and cube pick-and-lift reward ablation study.
 
 Once `PPO` works cleanly on `InvertedPendulum-v5` and `Hopper-v5`, applying it to a custom robot (e.g., from **MuJoCo Menagerie**) revolves around three engineering skills:
 
