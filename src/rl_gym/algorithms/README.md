@@ -29,6 +29,8 @@ Every algorithm family folder in `src/rl_gym/algorithms/` is self-contained: its
 | **Actor-Critic** | One-Step Actor-Critic | [one_step_ac.py](actor_critic/one_step_ac.py) | [actor_critic/README.md](actor_critic/README.md) | On-policy | Yes (1-step TD) | Neural MLP | Discrete / Continuous |
 | **Actor-Critic** | A2C (with GAE($\lambda$)) | [a2c.py](actor_critic/a2c.py) | [actor_critic/README.md](actor_critic/README.md) | On-policy | Yes (GAE($\lambda$)) | Neural MLP | Discrete / Continuous |
 | **PPO** | PPO-Clip (with GAE($\lambda$)) | [ppo.py](ppo/ppo.py) | [ppo/README.md](ppo/README.md) | On-policy (multi-epoch) | Yes (GAE($\lambda$)) | Neural MLP | Discrete / Continuous |
+| **GRPO** | Group Relative Policy Optimization | [grpo.py](grpo/grpo.py) | [grpo/README.md](grpo/README.md) | On-policy (group) | No (group outcome) | Neural MLP (no critic) | Discrete / Continuous |
+| **DPO** | Direct Preference Optimization | [dpo.py](dpo/dpo.py) | [dpo/README.md](dpo/README.md) | Offline (pairwise) | No (preference pair) | Neural MLP (no critic) | Discrete / Continuous |
 
 ## Shared Notation
 

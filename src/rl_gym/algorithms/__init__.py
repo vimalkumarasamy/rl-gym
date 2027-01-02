@@ -3,6 +3,8 @@
 from rl_gym.algorithms.actor_critic import AdvantageActorCritic, OneStepActorCritic
 from rl_gym.algorithms.bandits import EpsilonGreedyBandit, GradientBandit, UCBBandit
 from rl_gym.algorithms.dp import IterativePolicyEvaluation, PolicyIteration, ValueIteration
+from rl_gym.algorithms.dpo import DPO, PreferencePair
+from rl_gym.algorithms.grpo import GRPO
 from rl_gym.algorithms.mc import FirstVisitMCPrediction, MCControl, OffPolicyMC
 from rl_gym.algorithms.policy_gradient import REINFORCE
 from rl_gym.algorithms.ppo import PPO
@@ -15,7 +17,9 @@ from rl_gym.algorithms.value_approx import (
 )
 
 __all__ = [
+    "DPO",
     "DQN",
+    "GRPO",
     "PPO",
     "REINFORCE",
     "SARSA",
@@ -32,6 +36,7 @@ __all__ = [
     "OffPolicyMC",
     "OneStepActorCritic",
     "PolicyIteration",
+    "PreferencePair",
     "QLearning",
     "SemiGradientQLearning",
     "SemiGradientSARSA",

@@ -1,0 +1,54 @@
+run_name: grpo_panda_reach
+seed: 42
+device: cpu
+
+env:
+  name: panda_reach
+  params:
+    frame_skip: 20
+    max_episode_steps: 50
+    action_scale: 0.08
+    success_threshold: 0.04
+    terminate_on_success: false
+    clip_actions: true
+    normalize_obs: true
+    normalize_reward: false
+
+agent:
+  name: mlp_policy
+  params:
+    hidden_dims: [128, 128]
+    activation: tanh
+    use_baseline: false
+
+algorithm:
+  name: grpo
+  params:
+    clip_eps: 0.2
+    kl_coef: 0.01
+    n_epochs: 4
+    minibatch_size: 128
+    lr: 5.0e-4
+    entropy_coef: 0.0
+    max_grad_norm: 0.5
+    normalize_std: true
+    orthogonal_init: true
+    anneal_lr: true
+    total_updates: 80
+    sync_ref_every: 20
+
+runner:
+  name: grpo_loop
+  max_steps_per_episode: 50
+  eval_episodes: 10
+  params:
+    groups_per_update: 4
+    group_size: 8
+    total_updates: 80
+    eval_every_updates: 20
+
+logging:
+  backends: [console, jsonl]
+  output_dir: outputs
+  log_every: 20
+  checkpoint_every: 0
